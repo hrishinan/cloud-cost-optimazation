@@ -28,6 +28,13 @@ ACCOUNT = "123456789012"
 WHEN = datetime(2024, 5, 1, 12, 0, tzinfo=timezone.utc)
 
 
+@pytest.fixture(autouse=True)
+def clean_scan_env(monkeypatch):
+    """ScanSettings.from_env() reads these. A developer's shell must not change test results."""
+    for name in ("AWS_SCAN_MAX_WORKERS", "AWS_SCAN_TIMEOUT_SECONDS", "AWS_INVENTORY_MAX_RESOURCES"):
+        monkeypatch.delenv(name, raising=False)
+
+
 class Err:
     """Marks a stubbed AWS error response."""
 
@@ -158,6 +165,11 @@ def group(service, region, amount):
     return {"Keys": [service, region], "Metrics": {"UnblendedCost": {"Amount": str(amount), "Unit": "USD"}}}
 
 
+def current_period_start():
+    """First day of the period a run today would request (see inv._cost_period)."""
+    return inv._cost_period(datetime.now(timezone.utc).date())[0].isoformat()
+
+
 def stub_globals(env, regions, buckets=(), cost=True):
     """STS, region discovery, S3 and Cost Explorer. Add before the regional stubs: us-east-1's EC2
     client answers describe_regions first."""
@@ -168,7 +180,7 @@ def stub_globals(env, regions, buckets=(), cost=True):
         put(env, "s3", "us-east-1", "get_bucket_location", {} if location is None else {"LocationConstraint": location})
     if cost:
         put(env, "ce", "us-east-1", "get_cost_and_usage", cost_response([group("Amazon EC2", "us-east-1", 4.5)]))
-        put(env, "ce", "us-east-1", "get_cost_and_usage", cost_response([], daily=("2024-05-01", 4.5)))
+        put(env, "ce", "us-east-1", "get_cost_and_usage", cost_response([], daily=(current_period_start(), 4.5)))
 
 
 def scan(env, regions="all", **settings):
@@ -206,6 +218,7 @@ def test_all_uses_only_enabled_regions():
     result = scan(env)
     assert result.regions_requested == "all"
     assert result.regions_scanned == ["eu-west-1", "us-east-1"]
+    assert result.cost.daily and all(result.cost.period_start <= item.date < result.cost.period_end for item in result.cost.daily)
     regional = {region for service, region in env.requested if service in {"elbv2", "rds", "lambda", "eks"}}
     assert regional == {"eu-west-1", "us-east-1"}
     env.assert_done()
@@ -444,29 +457,68 @@ def test_classification_of_error_codes():
     assert inv.error_code(ValueError("secret message")) == "ValueError"
 
 
+class QuickClient:
+    """Pure-Python client that answers instantly, so timing never depends on botocore speed."""
+
+    def __init__(self, pages=None, regions=()):
+        self.pages = pages or {}
+        self.regions = regions
+
+    def get_paginator(self, name):
+        pages = self.pages.get(name, [{}])
+
+        class Paginator:
+            def paginate(self, **kwargs):
+                return iter(pages)
+
+        return Paginator()
+
+    def get_caller_identity(self):
+        return {"UserId": "x", "Account": ACCOUNT, "Arn": f"arn:aws:iam::{ACCOUNT}:user/dummy"}
+
+    def describe_regions(self, **kwargs):
+        return {"Regions": [{"RegionName": region} for region in self.regions]}
+
+    def describe_addresses(self):
+        return {"Addresses": []}
+
+    def list_buckets(self):
+        return {"Buckets": []}
+
+    def get_cost_and_usage(self, **kwargs):
+        return {"ResultsByTime": []}
+
+
 def test_slow_region_times_out_and_the_response_still_returns():
-    env = Env()
+    """One region hangs on an Event (no sleeps). Everything else is pure Python and answers in
+    microseconds, so only the hung region can reach the 0.5 s deadline."""
     release = threading.Event()
-    env.blocking["eu-west-1"] = release
-    stub_globals(env, ["us-east-1", "eu-west-1"])
-    stub_region(env, "us-east-1", {"ec2.describe_volumes": [{"Volumes": [{"VolumeId": "vol-9", "Size": 1, "State": "in-use"}]}]})
+    volume_pages = {"describe_volumes": [{"Volumes": [{"VolumeId": "vol-9", "Size": 1, "State": "in-use"}]}]}
+
+    class Session:
+        def client(self, service, region_name=None, config=None):
+            region = region_name or "us-east-1"
+            if region == "eu-west-1":
+                return BlockingClient(release)
+            pages = volume_pages if (service, region) == ("ec2", "us-east-1") else None
+            return QuickClient(pages, regions=["us-east-1", "eu-west-1"])
+
     started = time.monotonic()
     try:
-        # The deadline is generous for the healthy region (real botocore calls can be slow on a
-        # loaded machine); only the blocked region may reach it.
-        result = scan(env, max_workers=4, timeout_seconds=4)
+        result = run_inventory(CREDS, "all", settings=ScanSettings(max_workers=4, timeout_seconds=0.5), session_factory=lambda creds: Session())
         elapsed = time.monotonic() - started
     finally:
-        release.set()
-    assert elapsed < 9  # returned at the deadline, not after the 10 s the blocked region would take
-    assert all(item.status == "timeout" for item in statuses(result, "eu-west-1").values())
+        release.set()  # lets the hung worker thread finish
+    assert elapsed < 5  # returned at the deadline, not after the 10 s the hung region would take
     assert len(statuses(result, "eu-west-1")) == len(inv.REGION_SERVICES)
+    assert all(item.status == "timeout" for item in statuses(result, "eu-west-1").values())
     assert all(item.status == "scanned" for item in statuses(result, "us-east-1").values())
     assert any(item.id == "vol-9" for item in result.resources)
     assert result.regions_scanned == ["eu-west-1", "us-east-1"]
+    assert statuses(result, "global")["S3"].status == "scanned"
 
 
-def test_sts_failure_returns_401():
+def test_sts_failure_returns_401(monkeypatch):
     env = Env()
     put(env, "sts", "us-east-1", "get_caller_identity", Err("InvalidClientTokenId", 403))
     with pytest.raises(InventoryAuthError):
@@ -474,13 +526,8 @@ def test_sts_failure_returns_401():
 
     env = Env()
     put(env, "sts", "us-east-1", "get_caller_identity", Err("InvalidClientTokenId", 403))
-    import app.services.aws_inventory as module
-    original = module._default_session_factory
-    module._default_session_factory = env.factory
-    try:
-        response = client.post("/api/cloud/aws/inventory", json={"access_key_id": KEY_ID, "secret_access_key": SECRET, "session_token": TOKEN})
-    finally:
-        module._default_session_factory = original
+    monkeypatch.setattr(inv, "_default_session_factory", env.factory)
+    response = client.post("/api/cloud/aws/inventory", json={"access_key_id": KEY_ID, "secret_access_key": SECRET, "session_token": TOKEN})
     assert response.status_code == 401
     assert response.json() == {"detail": "Unable to authenticate with AWS. Verify the credentials."}
 
@@ -542,6 +589,7 @@ def test_cost_pages_are_merged_and_regions_are_mapped():
     assert {item.service: item.amount for item in cost.by_service} == {"Amazon EC2": 17.5, "AWS Lambda": 4.0}
     assert {item.region: item.amount for item in cost.by_region} == {"us-east-1": 12.5, "global": 6.0, "eu-west-1": 3.0}
     assert [(item.date, item.amount) for item in cost.daily] == [("2024-05-01", 4.0), ("2024-05-02", 6.5)]
+    assert all(cost.period_start <= item.date < cost.period_end for item in cost.daily)
     assert [item.region for item in cost.by_region][0] == "us-east-1"  # sorted by amount, largest first
     stubber.assert_no_pending_responses()
 
