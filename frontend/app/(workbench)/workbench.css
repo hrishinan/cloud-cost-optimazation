@@ -210,7 +210,7 @@
 .wb-table tbody tr:hover { background: var(--wb-elevated); }
 
 /* ---------- Panels, forms, buttons, tables (Accounts & Scans) ---------- */
-.wb-panel-head { padding: 10px 14px; border-bottom: 1px solid var(--wb-border); font-size: var(--wb-fs-13); font-weight: 600; }
+.wb-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 0; padding: 10px 14px; border-bottom: 1px solid var(--wb-border); font-size: var(--wb-fs-13); font-weight: 600; }
 .wb-panel-head small { margin-left: 8px; font-family: var(--wb-font-mono); font-size: var(--wb-fs-11); font-weight: 400; color: var(--wb-text-sec); }
 .wb-panel-body { padding: 14px; }
 .wb-muted { color: var(--wb-text-sec); }
@@ -263,6 +263,9 @@
 .wb-table tr.is-active { background: rgba(34, 211, 238, .05); }
 .wb-provider-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .wb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wb-linkbutton { padding: 0; background: none; border: 0; color: var(--wb-cyan); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
+.wb-linkbutton:hover { color: var(--wb-text); }
+.wb-head-action { margin-left: auto; font-weight: 400; }
 .wb-scroll { max-height: 30rem; overflow: auto; }
 .wb-scroll thead th { position: sticky; top: 0; z-index: 1; }
 .wb-table tfoot td { padding: 8px 12px; border-top: 1px solid var(--wb-border); font-size: var(--wb-fs-12-5); font-weight: 600; background: var(--wb-bar); }

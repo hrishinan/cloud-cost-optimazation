@@ -1,8 +1,13 @@
 import type { ReactNode } from "react";
 import { Icon } from "../icons";
 
-export function Panel({ children, className = "", padded = false }: { children: ReactNode; className?: string; padded?: boolean }) {
-  return <section className={`wb-panel${padded ? " wb-panel-pad" : ""}${className ? ` ${className}` : ""}`}>{children}</section>;
+export function Panel({ children, className = "", padded = false, id, label }: { children: ReactNode; className?: string; padded?: boolean; id?: string; label?: string }) {
+  // With an id and label, the panel can be a scroll and focus target (tabIndex -1: focus by code only).
+  return (
+    <section id={id} aria-label={label} tabIndex={id ? -1 : undefined} className={`wb-panel${padded ? " wb-panel-pad" : ""}${className ? ` ${className}` : ""}`}>
+      {children}
+    </section>
+  );
 }
 
 export type BadgeTone = "default" | "green" | "amber" | "cyan" | "blue" | "red";

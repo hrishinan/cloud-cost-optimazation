@@ -1,6 +1,8 @@
 'use client';
 
+import { SCAN_CHECKS_ID } from "../../lib/ids";
 import { regionLabel } from "../../lib/regions";
+import { useWorkbench } from "../../state/WorkbenchContext";
 import { useFilteredSession } from "../../state/useFilteredSession";
 import { Badge, EmptyState, Panel } from "../ui/primitives";
 
@@ -24,20 +26,35 @@ function explain(status: string): string {
 // Checks of the active scan, narrowed by the header region filter.
 export function ScanCheckDetails() {
   const { session, statuses, filter } = useFilteredSession();
+  const { problemsOnlyChoice, setProblemsOnly } = useWorkbench();
   if (!session) return null;
 
-  const scanned = statuses.filter((item) => item.status === "scanned").length;
   const heading = [session.provider, session.accountId].join(" · ");
+  // A problem is any status other than "scanned". Without a choice from the user, the table shows
+  // problems only whenever there is at least one.
+  const problems = statuses.filter((item) => item.status !== "scanned");
+  const problemsOnly = problemsOnlyChoice ?? problems.length > 0;
+  const rows = problemsOnly ? problems : statuses;
 
   return (
-    <Panel>
+    <Panel id={SCAN_CHECKS_ID} label="Scan check details">
       <div className="wb-panel-head">
         Scan check details
         <small>{heading}{filter !== "all" ? ` · ${regionLabel(filter)}` : ""}</small>
-        <small>{statuses.length ? `${scanned} of ${statuses.length} scanned` : ""}</small>
+        {statuses.length ? (
+          <>
+            <small aria-live="polite">{`${problems.length} ${problems.length === 1 ? "problem" : "problems"} · ${statuses.length} checks`}</small>
+            <label className="wb-choice wb-head-action">
+              <input type="checkbox" checked={problemsOnly} onChange={(event) => setProblemsOnly(event.target.checked)} />
+              <span>Show problems only</span>
+            </label>
+          </>
+        ) : null}
       </div>
       {statuses.length === 0 ? (
         <EmptyState>{filter === "all" ? "The backend returned no check results for this scan." : "No checks were reported for this region."}</EmptyState>
+      ) : rows.length === 0 ? (
+        <EmptyState>No problems in these checks.</EmptyState>
       ) : (
         <div className="wb-table-wrap wb-scroll">
           <table className="wb-table">
@@ -51,7 +68,7 @@ export function ScanCheckDetails() {
               </tr>
             </thead>
             <tbody>
-              {statuses.map((item, index) => {
+              {rows.map((item, index) => {
                 const ok = item.status === "scanned";
                 return (
                   <tr key={`${item.region ?? "project"}-${item.service}-${index}`}>

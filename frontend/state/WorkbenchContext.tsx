@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { SCAN_CHECKS_ID } from "../lib/ids";
 import { scanAws, scanGcp } from "../lib/scan";
-import type { ScanRequest } from "../lib/scan";
+import type { AuthCode, IncompleteChecks, ScanRequest } from "../lib/scan";
 import { ALL_REGIONS } from "../lib/regions";
 import type { ScanSession } from "../lib/types";
 
@@ -19,8 +20,8 @@ export type Notice = { id: string; title: string; detail: string };
 export type DrawerContent = { title: string; subtitle?: string; tag?: string; body: ReactNode };
 
 export type ScanResult =
-  | { ok: true; sessionId: string; warnings: string[] }
-  | { ok: false; message: string };
+  | { ok: true; sessionId: string; warnings: string[]; incomplete: IncompleteChecks | null }
+  | { ok: false; message: string; code?: AuthCode };
 
 export type WorkbenchValue = {
   // Completed scans of this browser tab, newest first.
@@ -34,6 +35,12 @@ export type WorkbenchValue = {
   // its own selection. It only filters results that are already loaded: no request, no credentials.
   regionFilter: string;
   setRegionFilter: (value: string) => void;
+  // "Show problems only" in Scan check details, per scan. null means the user has not chosen: the
+  // table then defaults to problems only when there is at least one problem.
+  problemsOnlyChoice: boolean | null;
+  setProblemsOnly: (value: boolean) => void;
+  // Shows every region, turns problems-only on and scrolls to Scan check details.
+  reviewProblems: () => void;
   // Decision D-UI-2: connected means at least one completed scan exists in this session.
   connected: boolean;
   // True while a scan request is running.
@@ -55,6 +62,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<ScanSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [regionFilters, setRegionFilters] = useState<Record<string, string>>({});
+  const [problemsOnlyChoices, setProblemsOnlyChoices] = useState<Record<string, boolean>>({});
   const [scanning, setScanning] = useState(false);
   const scanLock = useRef(false);
   const sequence = useRef(0);
@@ -75,7 +83,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     setScanning(true);
     try {
       const outcome = request.provider === "AWS" ? await scanAws(request) : await scanGcp(request);
-      if (!outcome.ok) return { ok: false, message: outcome.message };
+      if (!outcome.ok) return { ok: false, message: outcome.message, ...(outcome.code ? { code: outcome.code } : {}) };
 
       sequence.current += 1;
       const session: ScanSession = {
@@ -86,7 +94,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
       setSessions((previous) => [session, ...previous]);
       setActiveSessionId(session.id);
       showToast(`Scan added: ${session.provider} · ${session.accountLabel}`);
-      return { ok: true, sessionId: session.id, warnings: outcome.warnings };
+      return { ok: true, sessionId: session.id, warnings: outcome.warnings, incomplete: outcome.incomplete };
     } finally {
       scanLock.current = false;
       setScanning(false);
@@ -97,6 +105,10 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     const remaining = sessions.filter((item) => item.id !== id);
     setSessions(remaining);
     setRegionFilters((previous) => {
+      const { [id]: _removed, ...rest } = previous;
+      return rest;
+    });
+    setProblemsOnlyChoices((previous) => {
       const { [id]: _removed, ...rest } = previous;
       return rest;
     });
@@ -112,6 +124,25 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const regionFilter = (activeSessionId && regionFilters[activeSessionId]) || ALL_REGIONS;
   const setRegionFilter = useCallback((value: string) => {
     if (activeSessionId) setRegionFilters((previous) => ({ ...previous, [activeSessionId]: value }));
+  }, [activeSessionId]);
+
+  const problemsOnlyChoice = activeSessionId && activeSessionId in problemsOnlyChoices ? problemsOnlyChoices[activeSessionId] : null;
+  const setProblemsOnly = useCallback((value: boolean) => {
+    if (activeSessionId) setProblemsOnlyChoices((previous) => ({ ...previous, [activeSessionId]: value }));
+  }, [activeSessionId]);
+
+  const reviewProblems = useCallback(() => {
+    if (!activeSessionId) return;
+    setRegionFilters((previous) => ({ ...previous, [activeSessionId]: ALL_REGIONS }));
+    setProblemsOnlyChoices((previous) => ({ ...previous, [activeSessionId]: true }));
+    // Wait for the table to re-render, then move the view and keyboard focus to it.
+    requestAnimationFrame(() => {
+      const target = document.getElementById(SCAN_CHECKS_ID);
+      if (!target) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      target.focus({ preventScroll: true });
+    });
   }, [activeSessionId]);
 
   // Alerts come only from the active scan's failed or incomplete checks.
@@ -134,6 +165,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const value: WorkbenchValue = {
     sessions, activeSessionId, activeSession, setActiveSessionId, removeSession,
     regionFilter, setRegionFilter,
+    problemsOnlyChoice, setProblemsOnly, reviewProblems,
     connected: sessions.length > 0,
     scanning, runScan,
     notices,

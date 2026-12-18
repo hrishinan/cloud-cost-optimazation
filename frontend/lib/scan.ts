@@ -32,9 +32,21 @@ export type ScanRequest = AwsScanRequest | GcpScanRequest;
 // What the context turns into a ScanSession (it adds the id and the scan time).
 export type ScanData = Omit<ScanSession, "id" | "scannedAt">;
 
+// Why a credential check failed. The backend sends one of these as `code` with a fixed message.
+export type AuthCode = "expired" | "invalid_key" | "bad_secret" | "auth_failed";
+const AUTH_CODES: ReadonlySet<string> = new Set(["expired", "invalid_key", "bad_secret", "auth_failed"]);
+
+// Checks that did not end as "scanned", out of all checks reported. null when everything completed.
+export type IncompleteChecks = { count: number; total: number };
+
 export type ScanOutcome =
-  | { ok: false; message: string }
-  | { ok: true; data: ScanData; warnings: string[] };
+  | { ok: false; message: string; code?: AuthCode }
+  | { ok: true; data: ScanData; warnings: string[]; incomplete: IncompleteChecks | null };
+
+export function incompleteChecks(statuses: ScanStatusEntry[]): IncompleteChecks | null {
+  const count = statuses.filter((item) => item.status !== "scanned").length;
+  return count > 0 ? { count, total: statuses.length } : null;
+}
 
 // The inventory call can take up to the backend's deadline (120 s by default). Give up after 150 s.
 export const INVENTORY_TIMEOUT_MS = 150_000;
@@ -142,7 +154,7 @@ function mapGcpCost(raw: Json): CostSummary {
 // AWS: one request to POST /api/cloud/aws/inventory
 // ---------------------------------------------------------------------------
 
-export function mapInventory(raw: Json, accountFallback: string): { data: ScanData; warnings: string[] } {
+export function mapInventory(raw: Json, accountFallback: string): { data: ScanData; warnings: string[]; incomplete: IncompleteChecks | null } {
   const requested = raw.regions_requested;
   const statuses = objects(raw.scan_status).map(mapStatus);
   const cost = mapInventoryCost(raw.cost);
@@ -162,9 +174,7 @@ export function mapInventory(raw: Json, accountFallback: string): { data: ScanDa
   };
   const warnings: string[] = [];
   if (!cost) warnings.push("Cost data was not returned. See Scan check details.");
-  const incomplete = statuses.filter((item) => item.status !== "scanned").length;
-  if (incomplete > 0) warnings.push(`${incomplete} of ${statuses.length} checks did not complete. See Scan check details.`);
-  return { data, warnings };
+  return { data, warnings, incomplete: incompleteChecks(statuses) };
 }
 
 export async function scanAws(request: AwsScanRequest, options: { timeoutMs?: number } = {}): Promise<ScanOutcome> {
@@ -211,7 +221,11 @@ export async function scanAws(request: AwsScanRequest, options: { timeoutMs?: nu
   }
   // Aborting while the body was being read makes readJson return null.
   if (controller.signal.aborted) return { ok: false, message: TOO_LONG_MESSAGE };
-  if (!ok || !data) return { ok: false, message: apiErrorMessage(data?.detail, "AWS scan failed.") };
+  if (!ok || !data) {
+    // A failed credential check carries a `code` and a fixed message: both are passed on as they are.
+    const code = typeof data?.code === "string" && AUTH_CODES.has(data.code) ? (data.code as AuthCode) : undefined;
+    return { ok: false, message: apiErrorMessage(data?.detail, "AWS scan failed."), ...(code ? { code } : {}) };
+  }
 
   const mapped = mapInventory(data, "");
   return { ok: true, ...mapped };
@@ -286,5 +300,10 @@ export async function scanGcp(request: GcpScanRequest): Promise<ScanOutcome> {
     truncated: false,
     durationMs: null,
   };
-  return { ok: true, data, warnings: [costsError, scanError].filter((item): item is string => Boolean(item)) };
+  return {
+    ok: true,
+    data,
+    warnings: [costsError, scanError].filter((item): item is string => Boolean(item)),
+    incomplete: incompleteChecks(scanStatus),
+  };
 }

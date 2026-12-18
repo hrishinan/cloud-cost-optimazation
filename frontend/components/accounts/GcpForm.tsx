@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, useRef, useState } from "react";
+import type { IncompleteChecks } from "../../lib/scan";
 import type { FormEvent } from "react";
 import { useWorkbench } from "../../state/WorkbenchContext";
 import { CredentialNotice, FormStatus, GUIDANCE, ScanButton } from "./ScanFormParts";
@@ -22,6 +23,7 @@ export function GcpForm() {
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [done, setDone] = useState(false);
+  const [incomplete, setIncomplete] = useState<IncompleteChecks | null>(null);
   const submitting = useRef(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -30,12 +32,14 @@ export function GcpForm() {
     submitting.current = true;
     setError("");
     setWarnings([]);
+    setIncomplete(null);
     setDone(false);
     try {
       const result = await runScan({ provider: "GCP", projectId: project, billingTable, serviceAccountJson });
       if (result.ok) {
         setDone(true);
         setWarnings(result.warnings);
+        setIncomplete(result.incomplete);
       } else {
         setError(result.message);
       }
@@ -70,7 +74,7 @@ export function GcpForm() {
       <div className="wb-form-actions">
         <ScanButton busy={scanning}>Scan GCP project</ScanButton>
       </div>
-      <FormStatus error={error} done={done} warnings={warnings} />
+      <FormStatus error={error} done={done} warnings={warnings} incomplete={incomplete} />
     </form>
   );
 }

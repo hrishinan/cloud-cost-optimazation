@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { IncompleteChecks } from "../../lib/scan";
 import { useElapsedSeconds } from "../../lib/useElapsed";
+import { useWorkbench } from "../../state/WorkbenchContext";
 import { Icon } from "../icons";
 import { Notice } from "../ui/primitives";
 
@@ -34,18 +36,35 @@ export function ScanButton({ busy, blocked = false, children }: { busy: boolean;
 
 // Both regions are always mounted so screen readers announce changes: errors assertively, the
 // result politely. Text comes only from the backend's sanitised messages or fixed strings.
-export function FormStatus({ error, done, warnings }: { error: string; done: boolean; warnings: string[] }) {
+//
+// `incomplete` becomes a button: it shows every region, turns "problems only" on in Scan check
+// details and scrolls there. `errorId` lets the field the error is about point at this message.
+export function FormStatus({ error, errorId, done, warnings, incomplete }: {
+  error: string;
+  errorId?: string;
+  done: boolean;
+  warnings: string[];
+  incomplete: IncompleteChecks | null;
+}) {
+  const { reviewProblems } = useWorkbench();
   return (
     <>
-      <div className="wb-form-error" role="alert" aria-live="assertive">{error}</div>
+      <div id={errorId} className="wb-form-error" role="alert" aria-live="assertive">{error}</div>
       <div className="wb-form-ok" role="status" aria-live="polite">
         {done ? (
           <>
             <span>Scan added to this session.</span>{" "}
             <Link className="wb-link" href="/investigate">Open Investigate →</Link>
-            {warnings.length > 0 ? (
+            {warnings.length > 0 || incomplete ? (
               <ul className="wb-form-warnings">
                 {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                {incomplete ? (
+                  <li>
+                    <button type="button" className="wb-linkbutton" onClick={reviewProblems}>
+                      {incomplete.count} of {incomplete.total} checks did not complete. Review them
+                    </button>
+                  </li>
+                ) : null}
               </ul>
             ) : null}
           </>
