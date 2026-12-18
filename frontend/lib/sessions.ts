@@ -1,0 +1,36 @@
+import type { Provider, ScanSession } from "./types";
+
+// Provider dot colours from the mockup (AWS amber, GCP blue).
+export const PROVIDER_DOT: Record<Provider, string> = {
+  AWS: "var(--wb-amber)",
+  GCP: "var(--wb-blue)",
+  Azure: "var(--wb-text-mut)",
+};
+
+// "12m ago (UTC)" style text. `scannedAt` is an ISO 8601 UTC timestamp.
+export function formatAgo(scannedAt: string, nowMs: number): string {
+  const then = Date.parse(scannedAt);
+  if (Number.isNaN(then)) return "unknown";
+  const minutes = Math.max(0, Math.floor((nowMs - then) / 60000));
+  if (minutes < 60) return `${minutes}m ago (UTC)`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago (UTC)`;
+  return `${Math.floor(hours / 24)}d ago (UTC)`;
+}
+
+// "2025-01-31 10:42:03 UTC" for tooltips.
+export function formatUtc(scannedAt: string): string {
+  const then = new Date(scannedAt);
+  if (Number.isNaN(then.getTime())) return "unknown time";
+  return `${then.toISOString().slice(0, 19).replace("T", " ")} UTC`;
+}
+
+// Option text for the account switcher: "AWS · 123456789012 · ap-south-1".
+// When the same account and region were scanned more than once, the scan time is added.
+export function sessionOptionLabel(session: ScanSession, all: ScanSession[]): string {
+  const base = [session.provider, session.accountLabel, session.region].filter(Boolean).join(" · ");
+  const duplicates = all.filter(
+    (other) => other.provider === session.provider && other.accountId === session.accountId && other.region === session.region,
+  );
+  return duplicates.length > 1 ? `${base} · ${session.scannedAt.slice(11, 16)} UTC` : base;
+}

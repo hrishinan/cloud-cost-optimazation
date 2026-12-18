@@ -2,20 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { READ_ONLY_WORDING } from "../../lib/copy";
 import { useWorkbench } from "../../state/WorkbenchContext";
 import { Icon } from "../icons";
 import { NAV_GROUPS, NAV_ITEMS } from "./nav";
 
 export function Sidebar({ open }: { open: boolean }) {
   const pathname = usePathname();
-  const { scan } = useWorkbench();
+  const { activeSession } = useWorkbench();
 
-  // Real values only: the checks the backend reported for the latest analysis in this session.
-  const statuses = scan?.scan_status ?? [];
+  // Real values only: the checks the backend reported for the active scan.
+  const statuses = activeSession?.scanStatus ?? [];
   const completed = statuses.filter((item) => item.status === "scanned").length;
   const total = statuses.length;
   const pct = total ? Math.round((completed / total) * 100) : 0;
-  const findingCount = scan?.findings.length;
+  const findingCount = activeSession?.findings.length;
 
   return (
     <aside id="wb-sidebar" className={`wb-sidebar${open ? " is-open" : ""}`} aria-label="Sidebar">
@@ -36,9 +37,9 @@ export function Sidebar({ open }: { open: boolean }) {
                     <Icon name={item.icon} />
                     <span className="wb-nav-label">{item.label}</span>
                     {item.planned ? (
-                      <span className="wb-nav-tag" title="Not implemented yet">Planned</span>
+                      <span className="wb-nav-tag" title="Planned: no backend capability yet">Planned</span>
                     ) : item.id === "opportunities" && findingCount !== undefined ? (
-                      <span className="wb-nav-count" title="Findings from the latest analysis">{findingCount}</span>
+                      <span className="wb-nav-count" title="Findings from the active scan">{findingCount}</span>
                     ) : null}
                   </Link>
                 );
@@ -58,7 +59,7 @@ export function Sidebar({ open }: { open: boolean }) {
         </div>
         <div className="wb-foot-note">
           <Icon name="lock" size={12} />
-          <span>Read-only API calls only</span>
+          <span>{READ_ONLY_WORDING}</span>
         </div>
       </div>
     </aside>

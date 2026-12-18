@@ -1,5 +1,6 @@
 'use client';
 
+import Link from "next/link";
 import { useState } from "react";
 import { isAvailable, PROVIDERS } from "../lib/providers";
 import { money } from "../lib/format";
@@ -161,6 +162,11 @@ export default function Home() {
                 <p className="security-note">{scan.note}</p>
               </section>}
             </>}
+            {(costs || scan) && (
+              <Link href="/investigate" className="primary-button" style={{ display: "block", textAlign: "center", textDecoration: "none" }}>
+                Open results in the workbench
+              </Link>
+            )}
             <p className="security-note">Credentials are used for these requests and are not persisted by this API. Never commit cloud credentials to Git. Use a dedicated read-only IAM role/identity for account analysis.</p>
           </>
         )}

@@ -42,6 +42,13 @@ export function Notice({ title, children, icon = "info" }: { title: string; chil
   );
 }
 
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="wb-empty">{children}</div>;
+// Centred, muted, monospace message, as the mockup's empty rows and panels (lines 1483, 2124, 2195).
+export function EmptyState({ title, children, action }: { title?: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="wb-empty">
+      {title ? <strong className="wb-empty-title">{title}</strong> : null}
+      <p>{children}</p>
+      {action ? <div className="wb-empty-action">{action}</div> : null}
+    </div>
+  );
 }

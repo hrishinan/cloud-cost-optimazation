@@ -1,10 +1,10 @@
-# UI Port Plan: `cloud_intelligence_workbench.html` to Next.js (real data)
+# UI Port Plan: `docs/design/cloud_intelligence_workbench.html` to Next.js (real data)
 
 Status: **PLAN ONLY. No code changed.** Written from a read of the mockup (2,820 lines), the current `frontend/` tree and `backend/app/api/routes.py`.
 
 ## 0. Conventions and ground rules
 
-**Sources read.** Mockup: `cloud_intelligence_workbench.html` (repo root; `docs/design/` does not exist). Frontend: `frontend/app/(workbench)/`, `components/`, `lib/`, `state/`, `app/page.tsx`. Backend: `backend/app/api/routes.py`.
+**Sources read.** Mockup: `docs/design/cloud_intelligence_workbench.html` (moved from the repo root; all line numbers in this plan refer to that file). Frontend: `frontend/app/(workbench)/`, `components/`, `lib/`, `state/`, `app/page.tsx`. Backend: `backend/app/api/routes.py`.
 
 **Line numbers.** Plain numbers are exact (from `grep -n` / file reads). A leading `~` means approximate (±10 lines, taken from nearby comment anchors).
 

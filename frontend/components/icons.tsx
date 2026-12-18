@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 export type IconName =
   | "menu" | "cpu" | "shield-check" | "shield-alert" | "search" | "bell" | "activity" | "layers"
   | "server" | "bar-chart" | "network" | "zap" | "terminal" | "git-compare" | "file-spreadsheet"
-  | "lock" | "x" | "check-circle" | "alert-triangle" | "info" | "download" | "plus";
+  | "lock" | "x" | "check-circle" | "alert-triangle" | "info" | "download" | "plus"
+  | "flask-conical" | "file-down" | "braces" | "compass" | "arrow-right" | "alert-circle";
 
 const GLYPHS: Record<IconName, ReactNode> = {
   menu: <><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>,
@@ -30,6 +31,12 @@ const GLYPHS: Record<IconName, ReactNode> = {
   info: <><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></>,
   download: <><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /><path d="M12 15V3" /></>,
   plus: <><path d="M12 5v14" /><path d="M5 12h14" /></>,
+  "flask-conical": <><path d="M10 2v7.5a2 2 0 0 1-.2.9L4.7 20.5a1 1 0 0 0 .9 1.5h12.8a1 1 0 0 0 .9-1.5l-5.1-10.1a2 2 0 0 1-.2-.9V2" /><path d="M8.5 2h7" /><path d="M7 16h10" /></>,
+  "file-down": <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M12 18v-6" /><path d="m9 15 3 3 3-3" /></>,
+  braces: <><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1" /><path d="M16 21h1a2 2 0 0 0 2-2v-5a2 2 0 0 1 2-2 2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1" /></>,
+  compass: <><circle cx="12" cy="12" r="10" /><path d="m16.2 7.8-2.1 6.3-6.3 2.1 2.1-6.3z" /></>,
+  "arrow-right": <><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></>,
+  "alert-circle": <><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></>,
 };
 
 export function Icon({ name, size = 16, className }: { name: IconName; size?: number; className?: string }) {
