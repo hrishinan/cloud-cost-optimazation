@@ -15,6 +15,8 @@ export function AwsForm() {
   const tokenId = useId();
   const regionId = useId();
   const tokenHintId = useId();
+  const tokenErrorId = useId();
+  const tokenRef = useRef<HTMLInputElement>(null);
 
   const [accessKeyId, setAccessKeyId] = useState("");
   const [secretAccessKey, setSecretAccessKey] = useState("");
@@ -25,11 +27,18 @@ export function AwsForm() {
   const [done, setDone] = useState(false);
   const submitting = useRef(false);
 
+  // Temporary credentials (access key IDs starting with ASIA) are rejected by AWS without the
+  // matching session token. Long-term keys (AKIA...) do not need one. The key ID itself is only
+  // ever shown in its own input; the messages below never repeat it.
   const needsToken = accessKeyId.trim().startsWith("ASIA") && !sessionToken.trim();
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current || scanning) return;
+    if (needsToken) {
+      tokenRef.current?.focus();
+      return;
+    }
     submitting.current = true;
     setError("");
     setWarnings([]);
@@ -63,12 +72,13 @@ export function AwsForm() {
       </div>
       <div className="wb-field">
         <label htmlFor={tokenId}>Session token (optional)</label>
-        <input id={tokenId} className="wb-input" type="password" autoComplete="off" autoCapitalize="off" spellCheck={false}
-          aria-describedby={tokenHintId} value={sessionToken} onChange={(event) => setSessionToken(event.target.value)} disabled={scanning} />
-        <span id={tokenHintId} className={needsToken ? "wb-hint wb-hint-warn" : "wb-hint"}>
-          {needsToken
-            ? "This access key ID starts with ASIA, which means temporary credentials. AWS also needs the matching session token."
-            : "Needed only for temporary credentials (access key IDs starting with ASIA)."}
+        <input id={tokenId} ref={tokenRef} className="wb-input" type="password" autoComplete="off" autoCapitalize="off" spellCheck={false}
+          aria-describedby={needsToken ? `${tokenErrorId} ${tokenHintId}` : tokenHintId} aria-invalid={needsToken}
+          aria-required={needsToken} value={sessionToken} onChange={(event) => setSessionToken(event.target.value)} disabled={scanning} />
+        <span id={tokenHintId} className="wb-hint">Needed only for temporary credentials (access key IDs starting with ASIA).</span>
+        {/* Always mounted so the message is announced when it appears. */}
+        <span id={tokenErrorId} className="wb-field-error" aria-live="polite">
+          {needsToken ? "This access key ID starts with ASIA, which means temporary credentials. AWS also needs the matching session token." : ""}
         </span>
       </div>
       <div className="wb-field">
@@ -81,7 +91,7 @@ export function AwsForm() {
       <CredentialNotice />
       <p className="wb-note">{GUIDANCE}</p>
       <div className="wb-form-actions">
-        <ScanButton busy={scanning}>Scan AWS account</ScanButton>
+        <ScanButton busy={scanning} blocked={needsToken}>Scan AWS account</ScanButton>
         <span className="wb-note">{AWS_COST_NOTE}</span>
       </div>
       <FormStatus error={error} done={done} warnings={warnings} />

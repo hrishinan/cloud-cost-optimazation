@@ -20,9 +20,10 @@ export function CredentialNotice() {
 }
 
 // Submit button with spinner. Disabled while a scan runs, so it cannot be submitted twice.
-export function ScanButton({ busy, children }: { busy: boolean; children: ReactNode }) {
+// `blocked` disables it for a validation reason (explained next to the field) without a spinner.
+export function ScanButton({ busy, blocked = false, children }: { busy: boolean; blocked?: boolean; children: ReactNode }) {
   return (
-    <button type="submit" className="wb-btn wb-btn-primary wb-btn-lg" disabled={busy} aria-busy={busy}>
+    <button type="submit" className="wb-btn wb-btn-primary wb-btn-lg" disabled={busy || blocked} aria-busy={busy}>
       {busy ? <span className="wb-spinner" aria-hidden="true" /> : <Icon name="search" size={14} />}
       {busy ? "Scanning…" : children}
     </button>

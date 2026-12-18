@@ -225,7 +225,9 @@
 .wb-field { display: flex; flex-direction: column; gap: 6px; }
 .wb-field label { font-size: var(--wb-fs-12); font-weight: 500; color: var(--wb-text-sec); }
 .wb-hint { font-size: var(--wb-fs-11); color: var(--wb-text-mut); line-height: 1.5; }
-.wb-hint-warn { color: var(--wb-amber); }
+.wb-field-error { color: var(--wb-red); font-size: var(--wb-fs-11); line-height: 1.5; }
+.wb-field-error:empty { display: none; }
+.wb-input[aria-invalid="true"] { border-color: var(--wb-red); }
 .wb-input { width: 100%; padding: 6px 10px; background: var(--wb-base); border: 1px solid var(--wb-border); border-radius: var(--wb-radius); color: var(--wb-text); font-family: var(--wb-font-mono); font-size: var(--wb-fs-12); }
 .wb-input::placeholder { color: var(--wb-text-mut); }
 .wb-input:focus { border-color: var(--wb-cyan); }

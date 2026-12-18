@@ -85,6 +85,10 @@ export async function scanAws(request: AwsScanRequest): Promise<ScanOutcome> {
   const region = request.region.trim();
   if (!accessKeyId || !secretAccessKey) return { ok: false, message: "Enter the access key ID and the secret access key." };
   if (!region) return { ok: false, message: "Enter an AWS region." };
+  // Temporary credentials (ASIA...) need the session token. Block before any request is made.
+  if (accessKeyId.startsWith("ASIA") && !sessionToken) {
+    return { ok: false, message: "Temporary credentials need the matching session token." };
+  }
 
   const body = {
     access_key_id: accessKeyId,
