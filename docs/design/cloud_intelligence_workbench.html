@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudIntel Workbench — Engineering-Grade Cloud Intelligence</title>
+
+  <!-- Fonts: Inter for UI, JetBrains Mono for technical data -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            base: '#0b0f14',
+            panel: '#11161f',
+            elevated: '#161d29',
+            borderline: '#232c3d',
+            textpri: '#e6edf3',
+            textsec: '#8b949e',
+            textmut: '#6e7681',
+            accentCyan: '#22d3ee',
+            accentBlue: '#3b82f6',
+            accentAmber: '#f59e0b',
+            accentGreen: '#10b981',
+            accentRed: '#ef4444',
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Technical Workbench Base Styling */
+    html, body {
+      background-color: #0b0f14;
+      color: #e6edf3;
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle technical scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232c3d;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Custom subtle border & panel utilities */
+    .wb-panel {
+      background-color: #11161f;
+      border: 1px solid #232c3d;
+      border-radius: 4px;
+    }
+
+    .wb-table th {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #8b949e;
+      background-color: #0e131b;
+      border-bottom: 1px solid #232c3d;
+      padding: 8px 12px;
+      white-space: nowrap;
+    }
+
+    .wb-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid #1b2332;
+      font-size: 12.5px;
+      vertical-align: middle;
+    }
+
+    .wb-table tbody tr:hover {
+      background-color: #161d29;
+    }
+
+    /* Architecture SVG styling */
+    .arch-node {
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .arch-node:hover rect.node-box {
+      stroke: #22d3ee;
+    }
+    .arch-edge {
+      transition: opacity 0.15s ease, stroke-width 0.15s ease;
+    }
+
+    /* Heatmap cell */
+    .hm-cell {
+      border-radius: 2px;
+      transition: transform 0.1s ease, outline 0.1s ease;
+    }
+    .hm-cell:hover {
+      outline: 1px solid #e6edf3;
+      z-index: 10;
+      position: relative;
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden flex flex-col select-none">
+
+  <!-- ==================== TOP HEADER BAR ==================== -->
+  <header class="h-12 bg-[#0e131b] border-b border-borderline flex items-center justify-between px-3 shrink-0 z-30">
+    <!-- Left: Brand + Mobile Toggle + Badges -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <button id="mobile-menu-btn" class="lg:hidden p-1.5 text-textsec hover:text-textpri rounded hover:bg-elevated" aria-label="Toggle Menu">
+        <i data-lucide="menu" class="w-4 h-4"></i>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <div class="w-6 h-6 rounded-[4px] bg-[#161d29] border border-accentCyan/40 flex items-center justify-center text-accentCyan">
+          <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+        </div>
+        <span class="font-semibold text-[13.5px] tracking-tight text-textpri whitespace-nowrap">CloudIntel <span class="text-textsec font-normal">Workbench</span></span>
+      </div>
+
+      <div class="hidden sm:flex items-center gap-1.5 ml-1">
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium uppercase tracking-wider rounded-[3px] bg-accentGreen/10 text-accentGreen border border-accentGreen/30" title="Platform has strictly read-only IAM permissions. No mutating operations exist.">
+          <i data-lucide="shield-check" class="w-3 h-3"></i> READ-ONLY
+        </span>
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono font-medium uppercase tracking-wider rounded-[3px] bg-accentAmber/10 text-accentAmber border border-accentAmber/30" title="Prototype displaying synthetic telemetry for design review.">
+          <i data-lucide="flask-conical" class="w-3 h-3"></i> DEMO DATA
+        </span>
+      </div>
+    </div>
+
+    <!-- Center: Account Selector, Region Selector, Global Search -->
+    <div class="flex items-center gap-2 mx-2 flex-1 max-w-2xl justify-center">
+      <!-- Account Switcher -->
+      <div class="relative flex items-center">
+        <span id="provider-dot" class="w-2 h-2 rounded-full bg-accentAmber absolute left-2.5 pointer-events-none"></span>
+        <select id="account-selector" class="bg-panel hover:bg-elevated border border-borderline text-textpri text-[12px] font-mono rounded-[4px] pl-6 pr-7 py-1 focus:outline-none focus:border-accentCyan cursor-pointer">
+          <option value="aws-prod">AWS · prod-core-01 (4819-2201)</option>
+          <option value="aws-staging">AWS · staging-ml-02 (4819-8840)</option>
+          <option value="gcp-data">GCP · gcp-data-platform (prj-904)</option>
+        </select>
+      </div>
+
+      <!-- Region Selector -->
+      <select id="region-selector" class="hidden md:block bg-panel hover:bg-elevated border border-borderline text-textsec text-[12px] font-mono rounded-[4px] px-2.5 py-1 focus:outline-none focus:border-accentCyan cursor-pointer">
+        <option value="all">All Regions</option>
+        <option value="us-east-1">us-east-1</option>
+        <option value="eu-west-1">eu-west-1</option>
+        <option value="ap-south-1">ap-south-1</option>
+      </select>
+
+      <!-- Global Search -->
+      <div class="relative hidden xl:block flex-1 max-w-xs">
+        <i data-lucide="search" class="w-3.5 h-3.5 text-textmut absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+        <input id="global-search" type="text" placeholder="Jump to resource ID, service, tag..." class="w-full bg-base border border-borderline text-[12px] text-textpri placeholder-textmut rounded-[4px] pl-8 pr-3 py-1 focus:outline-none focus:border-accentCyan" />
+        <div id="global-search-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-panel border border-borderline rounded-[4px] shadow-2xl z-50 max-h-64 overflow-y-auto"></div>
+      </div>
+    </div>
+
+    <!-- Right: Last Scan + Notification Bell -->
+    <div class="flex items-center gap-3 shrink-0">
+      <div class="hidden lg:flex items-center gap-1.5 text-[11px] font-mono text-textsec">
+        <span class="w-1.5 h-1.5 rounded-full bg-accentGreen"></span>
+        <span>Scan:</span>
+        <span id="last-scan-time" class="text-textpri tabular-nums">12m ago (UTC)</span>
+      </div>
+
+      <!-- Notification Dropdown -->
+      <div class="relative">
+        <button id="notif-btn" class="relative p-1.5 rounded-[4px] text-textsec hover:text-textpri hover:bg-elevated border border-transparent hover:border-borderline" aria-label="Notifications">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-accentAmber"></span>
+        </button>
+        <div id="notif-dropdown" class="hidden absolute right-0 top-full mt-1.5 w-80 bg-panel border border-borderline rounded-[4px] shadow-2xl z-50">
+          <div class="px-3 py-2 border-b border-borderline flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-textsec">Telemetry Alerts (Demo)</span>
+            <span class="text-[10px] font-mono text-accentAmber">3 Active</span>
+          </div>
+          <div class="divide-y divide-[#1b2332] text-[12px]">
+            <div class="p-2.5 hover:bg-elevated cursor-pointer" onclick="navigateTo('investigate'); toggleNotif(false);">
+              <div class="flex items-center justify-between">
+                <span class="text-accentRed font-medium text-[11.5px]">NAT Gateway Spike (+64%)</span>
+                <span class="font-mono text-[10px] text-textmut">18m ago</span>
+              </div>
+              <p class="text-textsec text-[11px] mt-0.5">Cross-AZ data transfer surge in us-east-1a/1b.</p>
+            </div>
+            <div class="p-2.5 hover:bg-elevated cursor-pointer" onclick="navigateTo('accounts'); toggleNotif(false);">
+              <div class="flex items-center justify-between">
+                <span class="text-accentAmber font-medium text-[11.5px]">Memory Telemetry Gap</span>
+                <span class="font-mono text-[10px] text-textmut">2h ago</span>
+              </div>
+              <p class="text-textsec text-[11px] mt-0.5">CloudWatch Agent missing on 14% of EC2 nodes.</p>
+            </div>
+            <div class="p-2.5 hover:bg-elevated cursor-pointer" onclick="navigateTo('opportunities'); toggleNotif(false);">
+              <div class="flex items-center justify-between">
+                <span class="text-accentCyan font-medium text-[11.5px]">New Rightsizing Finding</span>
+                <span class="font-mono text-[10px] text-textmut">5h ago</span>
+              </div>
+              <p class="text-textsec text-[11px] mt-0.5">prod-api-03 P95 CPU &lt; 19% over 30d window.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== BODY SHELL ==================== -->
+  <div class="flex flex-1 min-h-0 overflow-hidden relative">
+
+    <!-- LEFT SIDEBAR NAVIGATION -->
+    <aside id="sidebar" class="w-56 bg-[#0e131b] border-r border-borderline flex flex-col shrink-0 z-20 fixed inset-y-12 left-0 -translate-x-full lg:static lg:translate-x-0 transition-transform duration-150">
+      <div class="flex-1 overflow-y-auto py-3 px-2 space-y-4">
+        <!-- Group: Core Intelligence -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-textmut">Core Intelligence</div>
+          <nav class="space-y-0.5" id="nav-group-core"></nav>
+        </div>
+
+        <!-- Group: Engineering & Analysis -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-textmut">Optimisation &amp; AI</div>
+          <nav class="space-y-0.5" id="nav-group-opt"></nav>
+        </div>
+
+        <!-- Group: Governance & Operations -->
+        <div>
+          <div class="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-textmut">Governance &amp; Scans</div>
+          <nav class="space-y-0.5" id="nav-group-gov"></nav>
+        </div>
+      </div>
+
+      <!-- Sidebar Footer: Coverage & Read-only Verification -->
+      <div class="p-3 border-t border-borderline bg-[#0b0f14]/60 text-[11px]">
+        <div class="flex items-center justify-between text-textsec mb-1">
+          <span>Telemetry Coverage</span>
+          <span id="sidebar-coverage" class="font-mono text-accentCyan tabular-nums">86%</span>
+        </div>
+        <div class="w-full h-1.5 bg-[#1b2332] rounded-[2px] overflow-hidden">
+          <div id="sidebar-coverage-bar" class="h-full bg-accentCyan" style="width: 86%"></div>
+        </div>
+        <div class="mt-2 flex items-center gap-1.5 text-[10px] text-textmut font-mono">
+          <i data-lucide="lock" class="w-3 h-3 text-accentGreen"></i>
+          <span>Zero write scopes active</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-black/60 z-10 lg:hidden"></div>
+
+    <!-- MAIN CONTENT AREA -->
+    <main id="main-content" class="flex-1 overflow-y-auto bg-base p-4 md:p-5 select-text">
+      <!-- Dynamic View Container -->
+      <div id="view-root" class="max-w-[1600px] mx-auto space-y-4"></div>
+    </main>
+  </div>
+
+  <!-- ==================== RESOURCE DETAIL SLIDE-OVER DRAWER ==================== -->
+  <div id="resource-drawer-backdrop" class="hidden fixed inset-0 bg-black/60 z-40" onclick="closeResourceDrawer()"></div>
+  <aside id="resource-drawer" class="fixed top-12 right-0 bottom-0 w-full max-w-xl bg-panel border-l border-borderline z-50 translate-x-full transition-transform duration-200 flex flex-col shadow-2xl">
+    <div class="px-4 py-3 border-b border-borderline flex items-center justify-between bg-[#0e131b]">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span id="drawer-res-service" class="px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] bg-accentBlue/15 text-accentBlue border border-accentBlue/30">EC2</span>
+          <h3 id="drawer-res-name" class="text-[14px] font-semibold text-textpri truncate">prod-api-03</h3>
+        </div>
+        <div id="drawer-res-id" class="text-[11px] font-mono text-textsec mt-0.5">i-0a9f4c82d1e7b0312</div>
+      </div>
+      <button onclick="closeResourceDrawer()" class="p-1.5 text-textsec hover:text-textpri hover:bg-elevated rounded-[4px]">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <div id="drawer-body" class="flex-1 overflow-y-auto p-4 space-y-4 text-[12.5px]"></div>
+  </aside>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed bottom-4 right-4 bg-elevated border border-accentCyan/40 text-textpri px-3.5 py-2 rounded-[4px] text-[12px] font-mono shadow-xl hidden items-center gap-2 z-50">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-accentCyan"></i>
+    <span id="toast-msg">Exported successfully</span>
+  </div>
+
+  <!-- ==================== APPLICATION DATA & LOGIC ==================== -->
+  <script>
+    // =========================================================================
+    // 1. SYNTHETIC ENGINEERING DEMO DATASETS (MULTI-ACCOUNT)
+    // =========================================================================
+    const ACCOUNTS = {
+      'aws-prod': {
+        id: 'aws-prod',
+        provider: 'AWS',
+        providerColor: '#f59e0b',
+        name: 'prod-core-01',
+        accountNumber: '4819-2201-9044',
+        lastScan: '12m ago (UTC)',
+        mtdSpend: 84210,
+        prevMtdSpend: 74980,
+        variancePct: 12.3,
+        forecastEom: 109450,
+        resourceCount: 418,
+        opportunityCount: 14,
+        estMonthlySavings: 14820,
+        coveragePct: 86,
+        regions: ['us-east-1', 'eu-west-1', 'ap-south-1'],
+        dailyTrend: {
+          labels: Array.from({length: 30}, (_, i) => `Nov ${i + 1}`),
+          actual: [2510,2540,2490,2610,2580,2420,2390,2640,2690,2710,2750,2720,2580,2550,2810,2890,2940,3120,3080,2910,2870,3050,3190,3240,3180,3090,2950,3110,3280,3340],
+          baseline: [2500,2500,2500,2520,2520,2400,2400,2550,2560,2580,2580,2590,2450,2450,2600,2620,2640,2650,2660,2500,2500,2680,2700,2710,2720,2730,2550,2550,2740,2750]
+        },
+        waterfall: {
+          labels: ['Prev Month', 'EC2 Scale', 'NAT Spike', 'RDS IOPS', 'EKS Nodes', 'RI Discount', 'Current MTD'],
+          values: [74980, 5840, 3420, 1890, 1210, -3130, 84210]
+        },
+        services: [
+          {
+            id: 'ec2', name: 'Amazon EC2', mtd: 31420, prev: 26580, delta: 18.2, regions: 3, resources: 94, share: 37.3,
+            trend: [23100, 24400, 25100, 26580, 28900, 31420],
+            regionSplit: [{r:'us-east-1', v:21400}, {r:'eu-west-1', v:6820}, {r:'ap-south-1', v:3200}],
+            usageTypes: [
+              { type: 'USE1-BoxUsage:m6i.4xlarge', qty: '18,420 hrs', cost: 14146, delta: '+24.1%' },
+              { type: 'USE1-BoxUsage:c6i.2xlarge', qty: '14,880 hrs', cost: 5059, delta: '+6.2%' },
+              { type: 'EUW1-BoxUsage:r6i.2xlarge', qty: '9,120 hrs', cost: 4980, delta: '+11.8%' },
+              { type: 'APS1-BoxUsage:m6i.xlarge', qty: '11,200 hrs', cost: 2410, delta: '-2.1%' }
+            ]
+          },
+          {
+            id: 'rds', name: 'Amazon RDS / Aurora', mtd: 18640, prev: 17120, delta: 8.9, regions: 2, resources: 18, share: 22.1,
+            trend: [15800, 16200, 16700, 17120, 17850, 18640],
+            regionSplit: [{r:'us-east-1', v:14200}, {r:'eu-west-1', v:4440}],
+            usageTypes: [
+              { type: 'USE1-InstanceUsage:db.r6g.4xlarge', qty: '4,320 hrs', cost: 9840, delta: '+4.1%' },
+              { type: 'USE1-Aurora:StorageIOUsage', qty: '2.1B IOs', cost: 4210, delta: '+21.4%' },
+              { type: 'EUW1-InstanceUsage:db.r6g.2xlarge', qty: '2,880 hrs', cost: 3420, delta: '+1.2%' }
+            ]
+          },
+          {
+            id: 'eks', name: 'Amazon EKS Control & Nodes', mtd: 12180, prev: 11050, delta: 10.2, regions: 2, resources: 46, share: 14.5,
+            trend: [9800, 10200, 10600, 11050, 11600, 12180],
+            regionSplit: [{r:'us-east-1', v:9400}, {r:'eu-west-1', v:2780}],
+            usageTypes: [
+              { type: 'USE1-ManagedNodeGroup:m6i.2xlarge', qty: '19,400 hrs', cost: 7450, delta: '+12.4%' },
+              { type: 'USE1-EKS-ClusterHours', qty: '2,160 hrs', cost: 216, delta: '0.0%' },
+              { type: 'USE1-Fargate-vCPU-Hours', qty: '41,200 vCPUh', cost: 1890, delta: '+9.5%' }
+            ]
+          },
+          {
+            id: 'nat', name: 'VPC NAT Gateway', mtd: 8740, prev: 5320, delta: 64.3, regions: 3, resources: 9, share: 10.4,
+            trend: [4900, 5100, 5200, 5320, 6100, 8740],
+            regionSplit: [{r:'us-east-1', v:7120}, {r:'eu-west-1', v:1140}, {r:'ap-south-1', v:480}],
+            usageTypes: [
+              { type: 'USE1-NatGateway-Bytes', qty: '142.8 TB', cost: 6426, delta: '+78.2%' },
+              { type: 'USE1-NatGateway-Hours', qty: '4,320 hrs', cost: 194, delta: '0.0%' },
+              { type: 'EUW1-NatGateway-Bytes', qty: '24.1 TB', cost: 1084, delta: '+14.0%' }
+            ]
+          },
+          {
+            id: 's3', name: 'Amazon S3', mtd: 6490, prev: 6210, delta: 4.5, regions: 3, resources: 62, share: 7.7,
+            trend: [5700, 5850, 6010, 6210, 6340, 6490],
+            regionSplit: [{r:'us-east-1', v:4600}, {r:'eu-west-1', v:1390}, {r:'ap-south-1', v:500}],
+            usageTypes: [
+              { type: 'USE1-TimedStorage-ByteHrs (Standard)', qty: '188 TB', cost: 4324, delta: '+5.1%' },
+              { type: 'USE1-Requests-Tier1', qty: '240M req', cost: 1200, delta: '+2.8%' }
+            ]
+          },
+          {
+            id: 'ebs', name: 'Amazon EBS', mtd: 4820, prev: 4950, delta: -2.6, regions: 3, resources: 164, share: 5.7,
+            trend: [5100, 5050, 5010, 4950, 4890, 4820],
+            regionSplit: [{r:'us-east-1', v:3220}, {r:'eu-west-1', v:1100}, {r:'ap-south-1', v:500}],
+            usageTypes: [
+              { type: 'USE1-EBS:VolumeUsage.gp2', qty: '24.8 TB', cost: 2480, delta: '-1.2%' },
+              { type: 'USE1-EBS:VolumeUsage.gp3', qty: '18.2 TB', cost: 1456, delta: '+4.8%' },
+              { type: 'USE1-EBS:SnapshotUsage', qty: '17.6 TB', cost: 884, delta: '+8.2%' }
+            ]
+          },
+          {
+            id: 'cf', name: 'Amazon CloudFront', mtd: 1920, prev: 1750, delta: 9.7, regions: 1, resources: 6, share: 2.3,
+            trend: [1520, 1600, 1680, 1750, 1840, 1920],
+            regionSplit: [{r:'us-east-1', v:1920}],
+            usageTypes: [
+              { type: 'US-DataTransfer-Out-Bytes', qty: '21.4 TB', cost: 1680, delta: '+10.1%' }
+            ]
+          }
+        ],
+        anomalies: [
+          { service: 'VPC NAT Gateway', region: 'us-east-1', expected: '$178/d', actual: '$291/d', delta: '+63.5%', signal: 'S3 & ECR pulls traversing NAT instead of VPC Gateway Endpoint' },
+          { service: 'Amazon EC2', region: 'us-east-1', expected: '$885/d', actual: '$1,047/d', delta: '+18.3%', signal: '4x m6i.4xlarge launched in prod-api-asg without scale-in policy' },
+          { service: 'Aurora Storage IO', region: 'us-east-1', expected: '$112/d', actual: '$140/d', delta: '+25.0%', signal: 'Unindexed analytics query scanning checkout_events table' }
+        ],
+        resources: [
+          { id: 'i-0a9f4c82d1e7b0312', name: 'prod-api-03', provider: 'AWS', service: 'EC2', region: 'us-east-1', state: 'running', config: 'm6i.4xlarge (16 vCPU, 64 GiB)', cost: 562, avgCpu: 11.4, p95Cpu: 18.7, memAvail: false, status: 'Overprovisioned', tags: { env: 'prod', team: 'core-api', owner: 'sre-platform' }, oppId: 'opp-1' },
+          { id: 'i-0b7e12a990f44c811', name: 'prod-api-04', provider: 'AWS', service: 'EC2', region: 'us-east-1', state: 'running', config: 'm6i.4xlarge (16 vCPU, 64 GiB)', cost: 562, avgCpu: 13.2, p95Cpu: 21.4, memAvail: true, avgMem: 28.4, status: 'Overprovisioned', tags: { env: 'prod', team: 'core-api', owner: 'sre-platform' }, oppId: 'opp-1' },
+          { id: 'nat-0827fa91c2b8e4410', name: 'prod-nat-use1a', provider: 'AWS', service: 'NAT Gateway', region: 'us-east-1', state: 'available', config: 'Public NAT · 142.8 TB/mo', cost: 3420, avgCpu: null, p95Cpu: null, memAvail: false, status: 'Anomaly', tags: { env: 'prod', net: 'egress-primary' }, oppId: 'opp-2' },
+          { id: 'db-checkout-primary', name: 'checkout-rds-primary', provider: 'AWS', service: 'RDS', region: 'us-east-1', state: 'available', config: 'db.r6g.4xlarge (Multi-AZ)', cost: 3280, avgCpu: 44.6, p95Cpu: 76.2, memAvail: true, avgMem: 71.0, status: 'Healthy', tags: { env: 'prod', tier: 'critical', compliance: 'pci' }, oppId: null },
+          { id: 'vol-0c44e8a1b99310f2a', name: 'ebs-logs-gp2-pool', provider: 'AWS', service: 'EBS', region: 'us-east-1', state: 'in-use', config: 'gp2 · 12,000 GiB (24 vols)', cost: 1200, avgCpu: null, p95Cpu: null, memAvail: false, status: 'Inefficient', tags: { env: 'prod', storage: 'legacy-gp2' }, oppId: 'opp-3' },
+          { id: 'eks-ng-worker-eu1', name: 'eks-worker-eu-west', provider: 'AWS', service: 'EKS', region: 'eu-west-1', state: 'running', config: '8x m6i.2xlarge (On-Demand)', cost: 2240, avgCpu: 31.5, p95Cpu: 54.0, memAvail: true, avgMem: 49.2, status: 'Optimisable', tags: { env: 'prod', cluster: 'eu-services' }, oppId: 'opp-4' },
+          { id: 's3-prod-datalake-raw', name: 'prod-datalake-raw-use1', provider: 'AWS', service: 'S3', region: 'us-east-1', state: 'active', config: '188 TB · Standard Tier', cost: 4324, avgCpu: null, p95Cpu: null, memAvail: false, status: 'Inefficient', tags: { env: 'prod', data: 'raw-events' }, oppId: 'opp-5' },
+          { id: 'i-0f91a2c388d10e449', name: 'analytics-spark-01', provider: 'AWS', service: 'EC2', region: 'ap-south-1', state: 'running', config: 'r6i.2xlarge (8 vCPU, 64 GiB)', cost: 372, avgCpu: 62.1, p95Cpu: 89.4, memAvail: true, avgMem: 78.5, status: 'Healthy', tags: { env: 'prod', team: 'data-eng' }, oppId: null },
+          { id: 'vol-0991b2f3a110c8441', name: 'unattached-snap-vol-19', provider: 'AWS', service: 'EBS', region: 'eu-west-1', state: 'available', config: 'gp2 · 2,000 GiB (Unattached)', cost: 220, avgCpu: null, p95Cpu: null, memAvail: false, status: 'Idle', tags: { env: 'prod', status: 'orphaned' }, oppId: 'opp-3' }
+        ],
+        opportunities: [
+          {
+            id: 'opp-2',
+            title: 'Bypass NAT Gateway for S3 & ECR traffic via VPC Gateway Endpoints',
+            resource: 'nat-0827fa91c2b8e4410 (us-east-1)',
+            category: 'Networking',
+            savings: 5480,
+            risk: 'Low',
+            confidence: 'High',
+            currentCfg: 'All private subnet S3/ECR egress routed via NAT Gateway ($0.045/GB processed · 121.8 TB/mo)',
+            proposedCfg: 'Attach free S3 Gateway Endpoint + Interface Endpoint for ECR in VPC route tables',
+            perfImpact: 'Positive — Removes NAT hop latency (~1.4ms reduction) and 45 Gbps NAT throughput ceiling.',
+            relImpact: 'Positive — Eliminates single-AZ NAT bottleneck for container image pulls.',
+            secImpact: 'Positive — Traffic stays strictly on AWS private backbone without traversing public IPs.',
+            evidence: { window: '30 days (VPC Flow Logs)', metric: '121.8 TB/mo to S3/ECR CIDRs', source: 'AWS Cost Explorer + Flow Logs (Measured)' }
+          },
+          {
+            id: 'opp-1',
+            title: 'Rightsize prod-api ASG nodes from m6i.4xlarge to m6i.2xlarge (or m7g.2xlarge)',
+            resource: 'prod-api-03, prod-api-04 + 6 ASG peers',
+            category: 'Compute Rightsizing',
+            savings: 3920,
+            risk: 'Medium',
+            confidence: 'High',
+            currentCfg: '8x m6i.4xlarge (16 vCPU, 64 GiB) On-Demand · $4,496/mo',
+            proposedCfg: '8x m6i.2xlarge (8 vCPU, 32 GiB) + 1yr Compute Savings Plan · $1,680/mo',
+            perfImpact: 'Neutral — Peak P95 CPU over 30d is 21.4% (P99: 29.1%). 8 vCPU leaves >55% headroom at peak.',
+            relImpact: 'Low Risk — Verify memory footprint on prod-api-03 (CW Agent missing) before rolling ASG.',
+            secImpact: 'None — Identical AMI, security groups, and IAM instance profile.',
+            evidence: { window: '30 days (5-min granularity)', metric: 'Avg CPU 12.3% · P95 CPU 21.4% · Mem 28.4% (on 7/8 nodes)', source: 'CloudWatch EC2 + CW Agent (Partial)' }
+          },
+          {
+            id: 'opp-5',
+            title: 'Enable S3 Intelligent-Tiering on prod-datalake-raw-use1 (188 TB)',
+            resource: 's3-prod-datalake-raw (us-east-1)',
+            category: 'Storage Lifecycle',
+            savings: 2140,
+            risk: 'Low',
+            confidence: 'Medium',
+            currentCfg: '188 TB in S3 Standard ($0.023/GB) · 68% objects untouched > 90 days',
+            proposedCfg: 'Transition objects > 30d to S3 Intelligent-Tiering (Archive Instant Access)',
+            perfImpact: 'Neutral — Millisecond first-byte latency preserved for Instant Access tier.',
+            relImpact: 'Neutral — 11 nines durability unchanged.',
+            secImpact: 'None — Bucket policies and KMS encryption remain identical.',
+            evidence: { window: '90 days (S3 Storage Lens)', metric: '128 TB cold objects (0 GET requests in 60d)', source: 'S3 Storage Lens (Measured)' }
+          },
+          {
+            id: 'opp-3',
+            title: 'Migrate 24 legacy gp2 EBS volumes to gp3 & archive unattached volumes',
+            resource: 'vol-0c44e8a1b99310f2a + 23 volumes',
+            category: 'Storage Modernisation',
+            savings: 1640,
+            risk: 'Low',
+            confidence: 'High',
+            currentCfg: '24.8 TB gp2 ($0.10/GB) + 2 TB unattached volumes',
+            proposedCfg: 'Migrate online to gp3 ($0.08/GB, baseline 3,000 IOPS) & snapshot-archive orphaned vols',
+            perfImpact: 'Positive — gp3 decouples IOPS from volume size, improving small-volume burst stability.',
+            relImpact: 'Low Risk — Elastic Volumes modification occurs online without instance downtime.',
+            secImpact: 'None — Encryption-at-rest keys preserved.',
+            evidence: { window: '30 days (EC2 DescribeVolumes)', metric: '100% gp2 volumes under 3,000 IOPS P99', source: 'EC2 API + CloudWatch EBS (Measured)' }
+          },
+          {
+            id: 'opp-4',
+            title: 'Apply 1-Year No-Upfront Compute Savings Plan for baseline EKS nodes',
+            resource: 'eks-ng-worker-eu1 (eu-west-1)',
+            category: 'Commitment Discount',
+            savings: 1640,
+            risk: 'Low',
+            confidence: 'High',
+            currentCfg: '100% On-Demand steady-state EKS worker pool (24x7 uptime > 99.4%)',
+            proposedCfg: 'Cover 75% baseline hourly commit ($6.40/hr) with 1yr No-Upfront Savings Plan',
+            perfImpact: 'None — Pure billing construct; zero infrastructure modification.',
+            relImpact: 'None — Capacity remains flexible across instance families & regions.',
+            secImpact: 'None.',
+            evidence: { window: '90 days (Cost Explorer)', metric: 'Minimum hourly compute floor: $8.55/hr', source: 'AWS Cost Explorer (Measured)' }
+          }
+        ]
+      },
+
+      'aws-staging': {
+        id: 'aws-staging',
+        provider: 'AWS',
+        providerColor: '#f59e0b',
+        name: 'staging-ml-02',
+        accountNumber: '4819-8840-1120',
+        lastScan: '19m ago (UTC)',
+        mtdSpend: 28940,
+        prevMtdSpend: 21400,
+        variancePct: 35.2,
+        forecastEom: 37620,
+        resourceCount: 142,
+        opportunityCount: 8,
+        estMonthlySavings: 11240,
+        coveragePct: 79,
+        regions: ['us-east-1', 'eu-west-1'],
+        dailyTrend: {
+          labels: Array.from({length: 30}, (_, i) => `Nov ${i + 1}`),
+          actual: [710,720,690,740,780,750,740,890,920,960,1040,1080,1050,1020,1110,1140,1180,1220,1190,1160,1150,1210,1240,1260,1220,1190,1180,1240,1290,1310],
+          baseline: [700,700,700,710,710,710,710,720,720,730,730,730,730,730,740,740,740,750,750,750,750,760,760,760,760,760,760,760,770,770]
+        },
+        waterfall: {
+          labels: ['Prev Month', 'GPU Idle', 'SageMaker', 'S3 Staging', 'EBS Snap', 'Spot Sav', 'Current MTD'],
+          values: [21400, 6200, 2140, 640, 380, -1820, 28940]
+        },
+        services: [
+          {
+            id: 'ec2', name: 'Amazon EC2 (GPU g5/p4d)', mtd: 17420, prev: 11200, delta: 55.5, regions: 2, resources: 28, share: 60.2,
+            trend: [9800, 10400, 10900, 11200, 14100, 17420],
+            regionSplit: [{r:'us-east-1', v:14900}, {r:'eu-west-1', v:2520}],
+            usageTypes: [
+              { type: 'USE1-BoxUsage:g5.12xlarge', qty: '2,160 hrs', cost: 12251, delta: '+71.2%' },
+              { type: 'USE1-BoxUsage:m6i.2xlarge', qty: '6,400 hrs', cost: 2457, delta: '+12.0%' }
+            ]
+          },
+          {
+            id: 'sagemaker', name: 'Amazon SageMaker', mtd: 6180, prev: 4900, delta: 26.1, regions: 1, resources: 11, share: 21.4,
+            trend: [4100, 4400, 4600, 4900, 5400, 6180],
+            regionSplit: [{r:'us-east-1', v:6180}],
+            usageTypes: [
+              { type: 'USE1-Notebooks:ml.g5.2xlarge', qty: '3,840 hrs', cost: 5836, delta: '+28.4%' }
+            ]
+          },
+          {
+            id: 's3', name: 'Amazon S3', mtd: 3240, prev: 2980, delta: 8.7, regions: 2, resources: 34, share: 11.2,
+            trend: [2500, 2650, 2810, 2980, 3100, 3240],
+            regionSplit: [{r:'us-east-1', v:2600}, {r:'eu-west-1', v:640}],
+            usageTypes: [{ type: 'USE1-TimedStorage-ByteHrs', qty: '132 TB', cost: 3036, delta: '+8.2%' }]
+          },
+          {
+            id: 'ebs', name: 'Amazon EBS', mtd: 2100, prev: 2320, delta: -9.5, regions: 2, resources: 69, share: 7.2,
+            trend: [2400, 2380, 2350, 2320, 2200, 2100],
+            regionSplit: [{r:'us-east-1', v:1700}, {r:'eu-west-1', v:400}],
+            usageTypes: [{ type: 'USE1-EBS:VolumeUsage.gp3', qty: '21 TB', cost: 1680, delta: '-4.2%' }]
+          }
+        ],
+        anomalies: [
+          { service: 'Amazon EC2 (GPU)', region: 'us-east-1', expected: '$373/d', actual: '$581/d', delta: '+55.8%', signal: '3x g5.12xlarge training nodes left running over weekends' },
+          { service: 'SageMaker Studio', region: 'us-east-1', expected: '$160/d', actual: '$206/d', delta: '+28.8%', signal: '4 idle ml.g5.2xlarge Jupyter kernels with 0% GPU util > 72h' }
+        ],
+        resources: [
+          { id: 'i-0998aa21c44b7120e', name: 'ml-train-gpu-01', provider: 'AWS', service: 'EC2', region: 'us-east-1', state: 'running', config: 'g5.12xlarge (4x A10G GPU)', cost: 4083, avgCpu: 8.4, p95Cpu: 64.0, memAvail: true, avgMem: 19.2, status: 'Idle Off-Hours', tags: { env: 'staging', team: 'ml-ops' }, oppId: 'opp-s1' },
+          { id: 'i-0998aa21c44b7120f', name: 'ml-train-gpu-02', provider: 'AWS', service: 'EC2', region: 'us-east-1', state: 'running', config: 'g5.12xlarge (4x A10G GPU)', cost: 4083, avgCpu: 4.1, p95Cpu: 11.2, memAvail: false, status: 'Idle', tags: { env: 'staging', team: 'ml-ops' }, oppId: 'opp-s1' },
+          { id: 'sm-nb-exp-441', name: 'nb-llm-eval-sandbox', provider: 'AWS', service: 'SageMaker', region: 'us-east-1', state: 'InService', config: 'ml.g5.2xlarge', cost: 1459, avgCpu: 1.2, p95Cpu: 3.0, memAvail: false, status: 'Idle', tags: { env: 'staging', owner: 'research' }, oppId: 'opp-s2' }
+        ],
+        opportunities: [
+          {
+            id: 'opp-s1',
+            title: 'Schedule staging GPU nodes off-hours (19:00–08:00 UTC + weekends)',
+            resource: 'ml-train-gpu-01, ml-train-gpu-02 (us-east-1)',
+            category: 'Workload Scheduling',
+            savings: 7820,
+            risk: 'Low',
+            confidence: 'High',
+            currentCfg: '3x g5.12xlarge running 168 hrs/week On-Demand',
+            proposedCfg: 'Run 55 hrs/week (business hours) via EventBridge/Instance Scheduler or Spot Fleet',
+            perfImpact: 'None during active training windows.',
+            relImpact: 'Low — Checkpoint training states to S3 prior to scheduled stop.',
+            secImpact: 'None.',
+            evidence: { window: '30 days (CloudWatch)', metric: '0.8% avg CPU/GPU between 20:00–07:00 UTC', source: 'CloudWatch Metrics (Measured)' }
+          },
+          {
+            id: 'opp-s2',
+            title: 'Enable SageMaker auto-shutdown lifecycle policy after 2h idle',
+            resource: 'sm-nb-exp-441 + 3 notebooks',
+            category: 'Idle Resource Hygiene',
+            savings: 3420,
+            risk: 'Low',
+            confidence: 'High',
+            currentCfg: '4x ml.g5.2xlarge notebooks running continuously with <2% CPU',
+            proposedCfg: 'Attach 120-minute idle kernel auto-stop lifecycle configuration',
+            perfImpact: '2–3 minute cold start when resuming notebook.',
+            relImpact: 'EBS workspace volumes persist across stops.',
+            secImpact: 'Positive — Reduces exposure window of interactive notebooks.',
+            evidence: { window: '14 days (SageMaker Metrics)', metric: 'Idle > 91% of billed hours', source: 'CloudWatch SageMaker (Measured)' }
+          }
+        ]
+      },
+
+      'gcp-data': {
+        id: 'gcp-data',
+        provider: 'GCP',
+        providerColor: '#3b82f6',
+        name: 'gcp-data-platform',
+        accountNumber: 'prj-data-analytics-904',
+        lastScan: '8m ago (UTC)',
+        mtdSpend: 41680,
+        prevMtdSpend: 39120,
+        variancePct: 6.5,
+        forecastEom: 54180,
+        resourceCount: 214,
+        opportunityCount: 6,
+        estMonthlySavings: 6890,
+        coveragePct: 92,
+        regions: ['us-east-1', 'eu-west-1'],
+        dailyTrend: {
+          labels: Array.from({length: 30}, (_, i) => `Nov ${i + 1}`),
+          actual: [1280,1310,1290,1340,1360,1220,1200,1380,1410,1420,1450,1440,1260,1240,1420,1460,1490,1510,1480,1290,1270,1450,1490,1520,1510,1470,1280,1260,1490,1530],
+          baseline: [1280,1290,1290,1300,1300,1200,1200,1320,1330,1330,1340,1340,1220,1220,1350,1350,1360,1360,1370,1240,1240,1380,1380,1390,1390,1400,1250,1250,1410,1410]
+        },
+        waterfall: {
+          labels: ['Prev Month', 'BQ Scans', 'GKE Auto', 'GCS Growth', 'CUD Credit', 'Current MTD'],
+          values: [39120, 2890, 1120, 650, -2100, 41680]
+        },
+        services: [
+          {
+            id: 'bq', name: 'Google BigQuery', mtd: 19420, prev: 16800, delta: 15.6, regions: 2, resources: 38, share: 46.6,
+            trend: [14800, 15400, 16100, 16800, 18100, 19420],
+            regionSplit: [{r:'us-east-1', v:15200}, {r:'eu-west-1', v:4220}],
+            usageTypes: [
+              { type: 'Analysis (On-Demand TiB Scanned)', qty: '2,410 TiB', cost: 15062, delta: '+19.4%' },
+              { type: 'Active Logical Storage', qty: '218 TiB', cost: 4358, delta: '+4.1%' }
+            ]
+          },
+          {
+            id: 'gke', name: 'Google Kubernetes Engine', mtd: 13840, prev: 13400, delta: 3.3, regions: 2, resources: 64, share: 33.2,
+            trend: [12900, 13050, 13200, 13400, 13620, 13840],
+            regionSplit: [{r:'us-east-1', v:10400}, {r:'eu-west-1', v:3440}],
+            usageTypes: [
+              { type: 'N2 Standard Core Hours', qty: '198,000 hrs', cost: 8910, delta: '+3.8%' },
+              { type: 'N2 Standard RAM GiB-Hours', qty: '792,000 GiBh', cost: 4930, delta: '+2.4%' }
+            ]
+          },
+          {
+            id: 'gcs', name: 'Cloud Storage (GCS)', mtd: 5620, prev: 5400, delta: 4.1, regions: 2, resources: 82, share: 13.5,
+            trend: [4900, 5100, 5250, 5400, 5510, 5620],
+            regionSplit: [{r:'us-east-1', v:4120}, {r:'eu-west-1', v:1500}],
+            usageTypes: [{ type: 'Multi-Region Standard Storage', qty: '216 TiB', cost: 5620, delta: '+4.1%' }]
+          },
+          {
+            id: 'dataproc', name: 'Cloud Dataproc', mtd: 2800, prev: 3520, delta: -20.5, regions: 1, resources: 30, share: 6.7,
+            trend: [3900, 3800, 3650, 3520, 3100, 2800],
+            regionSplit: [{r:'us-east-1', v:2800}],
+            usageTypes: [{ type: 'Dataproc Worker vCPU', qty: '64,200 hrs', cost: 2800, delta: '-20.5%' }]
+          }
+        ],
+        anomalies: [
+          { service: 'BigQuery Analysis', region: 'us-east-1', expected: '$490/d', actual: '$647/d', delta: '+32.0%', signal: 'BI dashboard running SELECT * without partition filter on 42 TB table' }
+        ],
+        resources: [
+          { id: 'bq-ds-clickstream-v2', name: 'clickstream_events_raw', provider: 'GCP', service: 'BigQuery', region: 'us-east-1', state: 'active', config: '42.4 TiB · Unpartitioned', cost: 6840, avgCpu: null, p95Cpu: null, memAvail: false, status: 'Inefficient', tags: { env: 'prod', team: 'analytics' }, oppId: 'opp-g1' },
+          { id: 'gke-pool-etl-n2', name: 'gke-etl-workers-pool', provider: 'GCP', service: 'GKE', region: 'us-east-1', state: 'running', config: '12x n2-standard-8', cost: 4120, avgCpu: 22.8, p95Cpu: 41.2, memAvail: true, avgMem: 34.5, status: 'Overprovisioned', tags: { env: 'prod', cluster: 'data-gke' }, oppId: 'opp-g2' }
+        ],
+        opportunities: [
+          {
+            id: 'opp-g1',
+            title: 'Partition & cluster BigQuery clickstream_events_raw by event_date',
+            resource: 'bq-ds-clickstream-v2 (US Multi-Region)',
+            category: 'Query Efficiency',
+            savings: 4620,
+            risk: 'Low',
+            confidence: 'High',
+            currentCfg: 'Full-table scans (42.4 TiB) executed 18x/day by Looker dashboards',
+            proposedCfg: 'Daily ingestion-time partitioning + clustering on (tenant_id, event_type)',
+            perfImpact: 'Positive — 8x–12x faster dashboard query latency.',
+            relImpact: 'Low — Require partition filter flag to prevent accidental full scans.',
+            secImpact: 'None.',
+            evidence: { window: '30 days (INFORMATION_SCHEMA.JOBS)', metric: '740 TiB redundant bytes billed', source: 'GCP BigQuery Audit Logs (Measured)' }
+          },
+          {
+            id: 'opp-g2',
+            title: 'Rightsize GKE ETL node pool & enable Spot VMs for stateless batch jobs',
+            resource: 'gke-pool-etl-n2 (us-east-1)',
+            category: 'Compute Rightsizing',
+            savings: 2270,
+            risk: 'Medium',
+            confidence: 'High',
+            currentCfg: '12x n2-standard-8 On-Demand (avg CPU 22.8%, Mem 34.5%)',
+            proposedCfg: '8x n2-standard-4 + Spot secondary pool with PodDisruptionBudget',
+            perfImpact: 'Neutral — Sufficient headroom for P95 41.2% burst.',
+            relImpact: 'Medium — Ensure ETL jobs handle 30s Spot preemption signal gracefully.',
+            secImpact: 'None.',
+            evidence: { window: '30 days (Cloud Monitoring)', metric: 'P95 CPU 41.2% · P95 Mem 48.0%', source: 'GCP Cloud Monitoring (Measured)' }
+          }
+        ]
+      }
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & NAVIGATION CONFIG
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: 'investigate', label: 'Investigate', icon: 'activity', group: 'core' },
+      { id: 'services', label: 'Services', icon: 'layers', group: 'core' },
+      { id: 'resources', label: 'Resources', icon: 'server', group: 'core' },
+      { id: 'workloads', label: 'Workload Intelligence', icon: 'bar-chart-3', group: 'core' },
+      { id: 'architecture', label: 'Architecture Explorer', icon: 'network', group: 'core' },
+      { id: 'opportunities', label: 'Opportunities', icon: 'zap', group: 'opt' },
+      { id: 'ai', label: 'AI Investigation', icon: 'terminal', group: 'opt' },
+      { id: 'migration', label: 'Migration Architect', icon: 'git-compare', group: 'opt' },
+      { id: 'reports', label: 'Reports', icon: 'file-spreadsheet', group: 'gov' },
+      { id: 'accounts', label: 'Accounts & Scans', icon: 'shield-alert', group: 'gov' },
+    ];
+
+    const state = {
+      activeTab: 'investigate',
+      accountId: 'aws-prod',
+      regionFilter: 'all',
+      investigateChartMode: 'trend', // 'trend' | 'waterfall'
+      selectedServiceId: null,
+      resSearch: '',
+      resServiceFilter: 'all',
+      resStateFilter: 'all',
+      resSortCol: 'cost',
+      resSortDir: 'desc',
+      selectedWorkload: 'prod-api-asg',
+      archCostOverlay: true,
+      archLayerFilter: 'all',
+      archSelectedNode: 'eks-prod',
+      archZoom: 1,
+      oppRiskFilter: 'all',
+      oppConfFilter: 'all',
+      selectedOppId: null,
+      aiMessages: [
+        {
+          role: 'user',
+          text: 'Why did our total AWS expenditure increase by 12.3% this month in prod-core-01?'
+        },
+        {
+          role: 'assistant',
+          summary: 'Two primary cost drivers account for 88% of the +$9,230 MoM variance in prod-core-01:',
+          bullets: [
+            '<strong>Amazon EC2 (+$4,840 / +18.2%)</strong>: 4 additional <code>m6i.4xlarge</code> nodes were launched in <code>prod-api-asg</code> (us-east-1) on Nov 14 without a corresponding scale-in policy. Measured 30d P95 CPU across the group is 21.4%.',
+            '<strong>VPC NAT Gateway (+$3,420 / +64.3%)</strong>: 121.8 TB of S3 and ECR traffic traversed <code>nat-0827fa91c2b8e4410</code> at $0.045/GB because private subnets lack a VPC Gateway Endpoint for S3.'
+          ],
+          evidence: 'Sources: AWS Cost Explorer (Nov 1–26), VPC Flow Logs, CloudWatch EC2 (86% memory coverage — prod-api-03 missing CW Agent).'
+        }
+      ],
+      migTarget: 'GCP',
+      migMode: 'optimised', // 'like' | 'optimised'
+      reportType: 'cost'
+    };
+
+    // Chart.js Registry for clean lifecycle management
+    const chartRegistry = {};
+    function renderChart(canvasId, config) {
+      if (chartRegistry[canvasId]) {
+        chartRegistry[canvasId].destroy();
+        delete chartRegistry[canvasId];
+      }
+      const el = document.getElementById(canvasId);
+      if (!el) return null;
+      chartRegistry[canvasId] = new Chart(el.getContext('2d'), config);
+      return chartRegistry[canvasId];
+    }
+
+    function destroyAllCharts() {
+      Object.keys(chartRegistry).forEach(k => {
+        chartRegistry[k].destroy();
+        delete chartRegistry[k];
+      });
+    }
+
+    // Utility formatters
+    const fmtUSD = (n) => '$' + Math.round(n).toLocaleString('en-US');
+    const getAcc = () => ACCOUNTS[state.accountId];
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        t.classList.add('hidden');
+        t.classList.remove('flex');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. SIDEBAR & GLOBAL SHELL INITIALIZATION
+    // =========================================================================
+    function renderSidebar() {
+      const groups = {
+        core: document.getElementById('nav-group-core'),
+        opt: document.getElementById('nav-group-opt'),
+        gov: document.getElementById('nav-group-gov')
+      };
+      Object.values(groups).forEach(g => g.innerHTML = '');
+
+      const acc = getAcc();
+      NAV_ITEMS.forEach(item => {
+        const active = state.activeTab === item.id;
+        const badge = item.id === 'opportunities'
+          ? `<span class="ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded-[3px] ${active ? 'bg-accentAmber/20 text-accentAmber' : 'bg-elevated text-textsec'}">${acc.opportunities.length}</span>`
+          : '';
+
+        const btn = document.createElement('button');
+        btn.className = `w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-[4px] text-[12.5px] font-medium transition-colors ${
+          active
+            ? 'bg-elevated text-textpri border-l-2 border-accentCyan rounded-l-none pl-2'
+            : 'text-textsec hover:text-textpri hover:bg-elevated/60'
+        }`;
+        btn.innerHTML = `<i data-lucide="${item.icon}" class="w-4 h-4 ${active ? 'text-accentCyan' : 'text-textmut'}"></i><span class="truncate">${item.label}</span>${badge}`;
+        btn.onclick = () => navigateTo(item.id);
+        groups[item.group].appendChild(btn);
+      });
+
+      document.getElementById('sidebar-coverage').textContent = acc.coveragePct + '%';
+      document.getElementById('sidebar-coverage-bar').style.width = acc.coveragePct + '%';
+      document.getElementById('last-scan-time').textContent = acc.lastScan;
+      document.getElementById('provider-dot').style.backgroundColor = acc.providerColor;
+      lucide.createIcons();
+    }
+
+    function navigateTo(tabId, opts = {}) {
+      state.activeTab = tabId;
+      if (opts.serviceId) state.selectedServiceId = opts.serviceId;
+      if (opts.oppId) state.selectedOppId = opts.oppId;
+
+      // Close mobile sidebar if open
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+
+      renderSidebar();
+      renderCurrentView();
+      document.getElementById('main-content').scrollTop = 0;
+    }
+
+    function toggleNotif(force) {
+      const dd = document.getElementById('notif-dropdown');
+      if (typeof force === 'boolean') {
+        dd.classList.toggle('hidden', !force);
+      } else {
+        dd.classList.toggle('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 4. VIEW RENDERER DISPATCHER
+    // =========================================================================
+    function renderCurrentView() {
+      destroyAllCharts();
+      const root = document.getElementById('view-root');
+      switch (state.activeTab) {
+        case 'investigate': renderInvestigate(root); break;
+        case 'services': renderServices(root); break;
+        case 'resources': renderResources(root); break;
+        case 'workloads': renderWorkloads(root); break;
+        case 'architecture': renderArchitecture(root); break;
+        case 'opportunities': renderOpportunities(root); break;
+        case 'ai': renderAI(root); break;
+        case 'migration': renderMigration(root); break;
+        case 'reports': renderReports(root); break;
+        case 'accounts': renderAccounts(root); break;
+      }
+      lucide.createIcons();
+    }
+
+    // Common Chart.js dark theme defaults
+    const CHART_GRID = '#1b2332';
+    const CHART_TICK = '#8b949e';
+    const CHART_FONT = { family: "'JetBrains Mono', monospace", size: 10 };
+
+    // =========================================================================
+    // VIEW 1: INVESTIGATE (LANDING WORKBENCH)
+    // =========================================================================
+    function renderInvestigate(root) {
+      const acc = getAcc();
+      const regionNote = state.regionFilter === 'all' ? 'All Discovered Regions' : `Region Filter: ${state.regionFilter}`;
+
+      root.innerHTML = `
+        <!-- Page Title Row -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-[16px] font-semibold text-textpri tracking-tight">Cloud Account Investigation</h1>
+              <span class="font-mono text-[11px] px-1.5 py-0.5 rounded-[3px] bg-elevated border border-borderline text-textsec">${acc.provider} · ${acc.accountNumber}</span>
+            </div>
+            <p class="text-[12px] text-textsec mt-0.5">Observation window: Last 30 days · ${regionNote} · All telemetry read-only (Demo Dataset)</p>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] font-mono">
+            <button onclick="navigateTo('opportunities')" class="px-2.5 py-1 rounded-[4px] bg-accentAmber/15 hover:bg-accentAmber/25 text-accentAmber border border-accentAmber/30 flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i> Review ${acc.opportunities.length} Findings
+            </button>
+            <button onclick="navigateTo('reports')" class="px-2.5 py-1 rounded-[4px] bg-panel hover:bg-elevated text-textsec hover:text-textpri border border-borderline flex items-center gap-1.5">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Brief
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact Horizontal Telemetry Strip (Engineering-Grade, No Oversized Cards) -->
+        <div class="wb-panel grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-y md:divide-y-0 md:divide-x divide-borderline">
+          <div class="p-3">
+            <div class="text-[10.5px] uppercase tracking-wider text-textsec font-medium">MTD Expenditure</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-[18px] font-mono font-semibold text-textpri tabular-nums">${fmtUSD(acc.mtdSpend)}</span>
+              <span class="text-[11px] font-mono ${acc.variancePct > 10 ? 'text-accentRed' : 'text-accentAmber'}">+${acc.variancePct}%</span>
+            </div>
+            <div class="text-[10.5px] text-textmut font-mono mt-0.5">Prev: ${fmtUSD(acc.prevMtdSpend)}</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[10.5px] uppercase tracking-wider text-textsec font-medium">EOM Forecast</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-[18px] font-mono font-semibold text-textpri tabular-nums">${fmtUSD(acc.forecastEom)}</span>
+            </div>
+            <div class="text-[10.5px] text-textmut font-mono mt-0.5">Linear + seasonality est.</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[10.5px] uppercase tracking-wider text-textsec font-medium">Discovered Resources</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-[18px] font-mono font-semibold text-textpri tabular-nums">${acc.resourceCount}</span>
+              <span class="text-[11px] font-mono text-accentCyan">${acc.regions.length} regions</span>
+            </div>
+            <div class="text-[10.5px] text-textmut font-mono mt-0.5">Verified via Describe APIs</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[10.5px] uppercase tracking-wider text-textsec font-medium">Active Opportunities</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-[18px] font-mono font-semibold text-accentAmber tabular-nums">${acc.opportunityCount}</span>
+              <span class="text-[11px] font-mono text-accentGreen">~${fmtUSD(acc.estMonthlySavings)}/mo</span>
+            </div>
+            <div class="text-[10.5px] text-textmut font-mono mt-0.5">Evidence-backed savings</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[10.5px] uppercase tracking-wider text-textsec font-medium">Cost Anomalies</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-[18px] font-mono font-semibold text-accentRed tabular-nums">${acc.anomalies.length}</span>
+              <span class="text-[11px] font-mono text-textsec">&gt;2σ drift</span>
+            </div>
+            <div class="text-[10.5px] text-textmut font-mono mt-0.5">Active in last 72h</div>
+          </div>
+          <div class="p-3">
+            <div class="text-[10.5px] uppercase tracking-wider text-textsec font-medium">Telemetry Coverage</div>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-[18px] font-mono font-semibold text-accentCyan tabular-nums">${acc.coveragePct}%</span>
+              <span class="text-[11px] font-mono text-accentAmber">Mem partial</span>
+            </div>
+            <div class="text-[10.5px] text-textmut font-mono mt-0.5">Billing 100% · CPU 98%</div>
+          </div>
+        </div>
+
+        <!-- Row 2: Main Analytical Chart (8 cols) + Major Cost Drivers (4 cols) -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Spend Trend / Waterfall Chart -->
+          <div class="xl:col-span-8 wb-panel flex flex-col">
+            <div class="px-3.5 py-2.5 border-b border-borderline flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-[13px] font-semibold text-textpri">Expenditure Trajectory &amp; Variance Drivers</h2>
+                <div class="text-[11px] text-textsec font-mono">Source: ${acc.provider} Billing Export (Measured · Daily USD)</div>
+              </div>
+              <div class="inline-flex rounded-[4px] border border-borderline bg-base p-0.5 text-[11px] font-mono">
+                <button onclick="setInvestigateChart('trend')" class="px-2.5 py-1 rounded-[3px] ${state.investigateChartMode === 'trend' ? 'bg-elevated text-accentCyan' : 'text-textsec hover:text-textpri'}">30d Daily Trend</button>
+                <button onclick="setInvestigateChart('waterfall')" class="px-2.5 py-1 rounded-[3px] ${state.investigateChartMode === 'waterfall' ? 'bg-elevated text-accentCyan' : 'text-textsec hover:text-textpri'}">MoM Waterfall</button>
+              </div>
+            </div>
+            <div class="p-3.5 h-64 relative">
+              <canvas id="investigate-main-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Major Cost Drivers -->
+          <div class="xl:col-span-4 wb-panel flex flex-col">
+            <div class="px-3.5 py-2.5 border-b border-borderline flex items-center justify-between">
+              <h2 class="text-[13px] font-semibold text-textpri">Major Cost Drivers</h2>
+              <button onclick="navigateTo('services')" class="text-[11px] font-mono text-accentCyan hover:underline">All Services →</button>
+            </div>
+            <div class="divide-y divide-[#1b2332] flex-1">
+              ${acc.services.slice(0, 6).map(s => `
+                <div onclick="navigateTo('services', { serviceId: '${s.id}' })" class="px-3.5 py-2 hover:bg-elevated cursor-pointer transition-colors">
+                  <div class="flex items-center justify-between text-[12px]">
+                    <span class="font-medium text-textpri">${s.name}</span>
+                    <div class="font-mono tabular-nums flex items-center gap-2">
+                      <span class="text-textpri">${fmtUSD(s.mtd)}</span>
+                      <span class="text-[11px] w-12 text-right ${s.delta > 15 ? 'text-accentRed' : s.delta > 0 ? 'text-accentAmber' : 'text-accentGreen'}">${s.delta > 0 ? '+' : ''}${s.delta}%</span>
+                    </div>
+                  </div>
+                  <div class="mt-1.5 flex items-center gap-2">
+                    <div class="flex-1 h-1.5 bg-base rounded-[2px] overflow-hidden">
+                      <div class="h-full bg-accentBlue" style="width: ${s.share}%"></div>
+                    </div>
+                    <span class="font-mono text-[10px] text-textmut w-9 text-right">${s.share}%</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 3: Cost Anomalies + Prioritised Investigations + Data Coverage -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Recent Cost Anomalies -->
+          <div class="xl:col-span-7 wb-panel overflow-hidden flex flex-col">
+            <div class="px-3.5 py-2.5 border-b border-borderline flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 text-accentRed"></i>
+                <h2 class="text-[13px] font-semibold text-textpri">Recent Cost Anomalies</h2>
+              </div>
+              <span class="text-[11px] font-mono text-textmut">Rolling 14d baseline</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full wb-table text-left">
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th>Region</th>
+                    <th class="text-right">Expected</th>
+                    <th class="text-right">Actual</th>
+                    <th class="text-right">Delta</th>
+                    <th>Root Cause Signal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${acc.anomalies.map(a => `
+                    <tr>
+                      <td class="font-medium text-textpri whitespace-nowrap">${a.service}</td>
+                      <td class="font-mono text-textsec">${a.region}</td>
+                      <td class="font-mono text-right text-textsec tabular-nums">${a.expected}</td>
+                      <td class="font-mono text-right text-textpri tabular-nums">${a.actual}</td>
+                      <td class="font-mono text-right text-accentRed font-medium tabular-nums">${a.delta}</td>
+                      <td class="text-textsec text-[12px]">${a.signal}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Prioritised Engineering Investigations -->
+            <div class="px-3.5 py-2.5 border-t border-b border-borderline bg-[#0e131b] flex items-center justify-between">
+              <h2 class="text-[13px] font-semibold text-textpri">Prioritised Engineering Investigations</h2>
+              <button onclick="navigateTo('opportunities')" class="text-[11px] font-mono text-accentCyan hover:underline">Open Queue →</button>
+            </div>
+            <div class="divide-y divide-[#1b2332]">
+              ${acc.opportunities.slice(0, 3).map(o => `
+                <div onclick="navigateTo('opportunities', { oppId: '${o.id}' })" class="px-3.5 py-2.5 hover:bg-elevated cursor-pointer flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] bg-accentAmber/15 text-accentAmber border border-accentAmber/30">${o.category}</span>
+                      <span class="text-[12.5px] font-medium text-textpri truncate">${o.title}</span>
+                    </div>
+                    <div class="text-[11px] font-mono text-textsec mt-1">${o.resource} · Confidence: <span class="text-accentCyan">${o.confidence}</span> · Risk: ${o.risk}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-mono text-[13px] font-semibold text-accentGreen tabular-nums">-${fmtUSD(o.savings)}/mo</div>
+                    <div class="text-[10px] font-mono text-textmut">Est. Impact</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Infrastructure Health & Data Collection Coverage -->
+          <div class="xl:col-span-5 wb-panel flex flex-col">
+            <div class="px-3.5 py-2.5 border-b border-borderline flex items-center justify-between">
+              <h2 class="text-[13px] font-semibold text-textpri">Infrastructure Health &amp; Telemetry Coverage</h2>
+              <button onclick="navigateTo('accounts')" class="text-[11px] font-mono text-accentCyan hover:underline">Permissions Audit</button>
+            </div>
+            <div class="p-3.5 space-y-3 text-[12px]">
+              <!-- Coverage Bars -->
+              <div class="space-y-2.5">
+                ${[
+                  { label: 'Billing & Cost Explorer', pct: 100, status: 'Measured', color: 'bg-accentGreen', text: 'text-accentGreen' },
+                  { label: 'Resource Inventory (Describe APIs)', pct: 100, status: 'Measured', color: 'bg-accentGreen', text: 'text-accentGreen' },
+                  { label: 'CPU & Network Metrics (Hypervisor)', pct: 98, status: 'Measured', color: 'bg-accentCyan', text: 'text-accentCyan' },
+                  { label: 'OS Memory & Disk (CW / Ops Agent)', pct: acc.coveragePct, status: 'Partial', color: 'bg-accentAmber', text: 'text-accentAmber' },
+                  { label: 'VPC Flow Log Dependency Mapping', pct: 74, status: 'Partial', color: 'bg-accentAmber', text: 'text-accentAmber' },
+                ].map(c => `
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-textpri">${c.label}</span>
+                      <span class="font-mono text-[11px] ${c.text} tabular-nums">${c.pct}% · ${c.status}</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-base rounded-[2px] overflow-hidden">
+                      <div class="h-full ${c.color}" style="width: ${c.pct}%"></div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Explicit Unavailable Data Notice -->
+              <div class="p-2.5 rounded-[4px] bg-base border border-accentAmber/30 text-[11.5px]">
+                <div class="flex items-center gap-1.5 font-medium text-accentAmber mb-1">
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i> Missing Telemetry Disclosure
+                </div>
+                <p class="text-textsec leading-relaxed">
+                  Memory utilisation is <span class="text-textpri font-mono">Unavailable</span> on 14% of compute instances where the CloudWatch / Ops Agent is not installed. Rightsizing confidence is automatically downgraded on those nodes until memory headroom is verified.
+                </p>
+              </div>
+
+              <!-- Health Summary Grid -->
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <div class="p-2 bg-base border border-borderline rounded-[4px]">
+                  <div class="text-[10px] uppercase text-textmut font-mono">Multi-AZ DBs</div>
+                  <div class="text-[13px] font-mono text-accentGreen mt-0.5">16 / 18</div>
+                </div>
+                <div class="p-2 bg-base border border-borderline rounded-[4px]">
+                  <div class="text-[10px] uppercase text-textmut font-mono">Unattached Vols</div>
+                  <div class="text-[13px] font-mono text-accentAmber mt-0.5">7 vols</div>
+                </div>
+                <div class="p-2 bg-base border border-borderline rounded-[4px]">
+                  <div class="text-[10px] uppercase text-textmut font-mono">Idle GPUs</div>
+                  <div class="text-[13px] font-mono text-accentCyan mt-0.5">${acc.id === 'aws-staging' ? '3 nodes' : '0 nodes'}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Draw Main Chart (Trend or Waterfall)
+      if (state.investigateChartMode === 'trend') {
+        renderChart('investigate-main-chart', {
+          type: 'line',
+          data: {
+            labels: acc.dailyTrend.labels,
+            datasets: [
+              {
+                label: 'Actual Daily Spend ($)',
+                data: acc.dailyTrend.actual,
+                borderColor: '#22d3ee',
+                backgroundColor: 'rgba(34, 211, 238, 0.08)',
+                borderWidth: 2,
+                pointRadius: 1.5,
+                pointHoverRadius: 4,
+                fill: true,
+                tension: 0.2
+              },
+              {
+                label: 'Expected Baseline ($)',
+                data: acc.dailyTrend.baseline,
+                borderColor: '#6e7681',
+                borderDash: [4, 4],
+                borderWidth: 1.5,
+                pointRadius: 0,
+                fill: false,
+                tension: 0.2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { labels: { color: '#8b949e', font: CHART_FONT, boxWidth: 12 } },
+              tooltip: {
+                backgroundColor: '#11161f',
+                borderColor: '#232c3d',
+                borderWidth: 1,
+                titleFont: CHART_FONT,
+                bodyFont: CHART_FONT,
+                callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtUSD(ctx.parsed.y)}` }
+              }
+            },
+            scales: {
+              x: { grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, maxTicksLimit: 10 } },
+              y: { grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => '$' + v.toLocaleString() } }
+            }
+          }
+        });
+      } else {
+        // MoM Cost Waterfall Chart
+        const wf = acc.waterfall;
+        const colors = wf.values.map((v, i) => {
+          if (i === 0 || i === wf.values.length - 1) return '#3b82f6';
+          return v >= 0 ? '#ef4444' : '#10b981';
+        });
+        renderChart('investigate-main-chart', {
+          type: 'bar',
+          data: {
+            labels: wf.labels,
+            datasets: [{
+              label: 'Monthly Cost Bridge ($)',
+              data: wf.values,
+              backgroundColor: colors,
+              borderRadius: 2,
+              maxBarThickness: 44
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#11161f',
+                borderColor: '#232c3d',
+                borderWidth: 1,
+                bodyFont: CHART_FONT,
+                callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed.y > 0 && ctx.dataIndex > 0 && ctx.dataIndex < wf.values.length - 1 ? '+' : ''}${fmtUSD(ctx.parsed.y)}` }
+              }
+            },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: CHART_TICK, font: CHART_FONT } },
+              y: { grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => '$' + (v / 1000).toFixed(0) + 'k' } }
+            }
+          }
+        });
+      }
+    }
+
+    function setInvestigateChart(mode) {
+      state.investigateChartMode = mode;
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // VIEW 2: SERVICES (SERVICE-LEVEL COST INVESTIGATION)
+    // =========================================================================
+    function renderServices(root) {
+      const acc = getAcc();
+      if (!state.selectedServiceId || !acc.services.some(s => s.id === state.selectedServiceId)) {
+        state.selectedServiceId = acc.services[0].id;
+      }
+      const activeSvc = acc.services.find(s => s.id === state.selectedServiceId);
+      const linkedResources = acc.resources.filter(r => activeSvc.name.toLowerCase().includes(r.service.toLowerCase()) || r.service.toLowerCase().includes(activeSvc.id));
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Service-Level Cost Investigation</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Select any service row to inspect 6-month trajectory, regional concentration, and billing usage types.</p>
+          </div>
+          <span class="font-mono text-[11px] text-textsec">Total MTD: <strong class="text-textpri">${fmtUSD(acc.mtdSpend)}</strong> across ${acc.services.length} active services</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Left: Services Table -->
+          <div class="xl:col-span-6 wb-panel overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-borderline flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-textpri">Service Expenditure Matrix</span>
+              <span class="font-mono text-[11px] text-textmut">Click row to drill down</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full wb-table text-left">
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th class="text-right">MTD Cost</th>
+                    <th class="text-right">Prev Period</th>
+                    <th class="text-right">Delta %</th>
+                    <th class="text-right">Regions</th>
+                    <th class="text-right">Resources</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${acc.services.map(s => `
+                    <tr onclick="selectService('${s.id}')" class="cursor-pointer ${s.id === activeSvc.id ? 'bg-elevated border-l-2 border-accentCyan' : ''}">
+                      <td class="font-medium ${s.id === activeSvc.id ? 'text-accentCyan' : 'text-textpri'}">${s.name}</td>
+                      <td class="font-mono text-right text-textpri tabular-nums">${fmtUSD(s.mtd)}</td>
+                      <td class="font-mono text-right text-textsec tabular-nums">${fmtUSD(s.prev)}</td>
+                      <td class="font-mono text-right tabular-nums ${s.delta > 15 ? 'text-accentRed' : s.delta > 0 ? 'text-accentAmber' : 'text-accentGreen'}">${s.delta > 0 ? '+' : ''}${s.delta}%</td>
+                      <td class="font-mono text-right text-textsec">${s.regions}</td>
+                      <td class="font-mono text-right text-textsec">${s.resources}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Right: Drill-down Panel -->
+          <div class="xl:col-span-6 space-y-4">
+            <div class="wb-panel p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <div>
+                  <h2 class="text-[14px] font-semibold text-textpri">${activeSvc.name} — 6-Month Cost Trend</h2>
+                  <div class="text-[11px] font-mono text-textsec">Share of total bill: ${activeSvc.share}% · MTD: ${fmtUSD(activeSvc.mtd)}</div>
+                </div>
+                <span class="px-2 py-0.5 text-[11px] font-mono rounded-[3px] ${activeSvc.delta > 15 ? 'bg-accentRed/15 text-accentRed' : 'bg-accentBlue/15 text-accentBlue'}">${activeSvc.delta > 0 ? '+' : ''}${activeSvc.delta}% MoM</span>
+              </div>
+              <div class="h-44 relative">
+                <canvas id="service-trend-chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Regional Breakdown -->
+            <div class="wb-panel p-3.5">
+              <h3 class="text-[12.5px] font-semibold text-textpri mb-2.5">Region-Wise Cost Distribution</h3>
+              <div class="space-y-2">
+                ${activeSvc.regionSplit.map(rs => {
+                  const pct = Math.round((rs.v / activeSvc.mtd) * 100);
+                  return `
+                    <div class="flex items-center gap-3 text-[12px]">
+                      <span class="font-mono text-textsec w-24">${rs.r}</span>
+                      <div class="flex-1 h-2 bg-base rounded-[2px] overflow-hidden">
+                        <div class="h-full bg-accentCyan" style="width: ${pct}%"></div>
+                      </div>
+                      <span class="font-mono text-textpri w-20 text-right tabular-nums">${fmtUSD(rs.v)}</span>
+                      <span class="font-mono text-textmut w-10 text-right">${pct}%</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- Usage-Type Breakdown -->
+            <div class="wb-panel overflow-hidden">
+              <div class="px-3.5 py-2 border-b border-borderline text-[12.5px] font-semibold text-textpri">Usage-Type Billing Breakdown</div>
+              <table class="w-full wb-table text-left">
+                <thead>
+                  <tr><th>Usage Type</th><th class="text-right">Quantity</th><th class="text-right">MTD Cost</th><th class="text-right">MoM</th></tr>
+                </thead>
+                <tbody>
+                  ${activeSvc.usageTypes.map(u => `
+                    <tr>
+                      <td class="font-mono text-[11.5px] text-textpri">${u.type}</td>
+                      <td class="font-mono text-right text-textsec tabular-nums">${u.qty}</td>
+                      <td class="font-mono text-right text-textpri tabular-nums">${fmtUSD(u.cost)}</td>
+                      <td class="font-mono text-right ${u.delta.startsWith('+') ? 'text-accentAmber' : 'text-accentGreen'}">${u.delta}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Linked Resources -->
+            <div class="wb-panel p-3.5">
+              <div class="flex items-center justify-between mb-2">
+                <h3 class="text-[12.5px] font-semibold text-textpri">Linked Discovered Resources</h3>
+                <button onclick="navigateTo('resources')" class="text-[11px] font-mono text-accentCyan hover:underline">Full Inventory →</button>
+              </div>
+              ${linkedResources.length ? `
+                <div class="space-y-1.5">
+                  ${linkedResources.map(r => `
+                    <div onclick="openResourceDrawer('${r.id}')" class="flex items-center justify-between p-2 rounded-[4px] bg-base hover:bg-elevated border border-borderline cursor-pointer text-[12px]">
+                      <div>
+                        <span class="font-medium text-textpri">${r.name}</span>
+                        <span class="font-mono text-[11px] text-textmut ml-2">${r.id}</span>
+                      </div>
+                      <div class="font-mono text-textpri tabular-nums">${fmtUSD(r.cost)}/mo <span class="text-accentCyan ml-1">Inspect →</span></div>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="text-[12px] text-textmut font-mono">No sampled top-cost resources mapped in demo subset for ${activeSvc.name}.</div>`}
+            </div>
+          </div>
+        </div>
+      `;
+
+      renderChart('service-trend-chart', {
+        type: 'bar',
+        data: {
+          labels: ['Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov (MTD)'],
+          datasets: [{
+            label: `${activeSvc.name} Spend ($)`,
+            data: activeSvc.trend,
+            backgroundColor: ['#232c3d', '#232c3d', '#232c3d', '#232c3d', '#3b82f6', '#22d3ee'],
+            borderRadius: 2,
+            maxBarThickness: 36
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { backgroundColor: '#11161f', borderColor: '#232c3d', borderWidth: 1, bodyFont: CHART_FONT, callbacks: { label: c => fmtUSD(c.parsed.y) } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: CHART_TICK, font: CHART_FONT } },
+            y: { grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => '$' + (v/1000).toFixed(0) + 'k' } }
+          }
+        }
+      });
+    }
+
+    function selectService(id) {
+      state.selectedServiceId = id;
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // VIEW 3: RESOURCES (ENGINEERING INFRASTRUCTURE INVENTORY)
+    // =========================================================================
+    function renderResources(root) {
+      const acc = getAcc();
+      const uniqueServices = [...new Set(acc.resources.map(r => r.service))];
+      const uniqueStates = [...new Set(acc.resources.map(r => r.state))];
+
+      let filtered = acc.resources.filter(r => {
+        if (state.regionFilter !== 'all' && r.region !== state.regionFilter) return false;
+        if (state.resServiceFilter !== 'all' && r.service !== state.resServiceFilter) return false;
+        if (state.resStateFilter !== 'all' && r.state !== state.resStateFilter) return false;
+        if (state.resSearch) {
+          const q = state.resSearch.toLowerCase();
+          return r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q) || r.config.toLowerCase().includes(q) || r.service.toLowerCase().includes(q);
+        }
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        const dir = state.resSortDir === 'asc' ? 1 : -1;
+        const va = a[state.resSortCol] ?? -1;
+        const vb = b[state.resSortCol] ?? -1;
+        if (typeof va === 'string') return va.localeCompare(vb) * dir;
+        return (va - vb) * dir;
+      });
+
+      const statusBadge = (st) => {
+        if (st === 'Healthy') return 'bg-accentGreen/15 text-accentGreen border-accentGreen/30';
+        if (st === 'Anomaly') return 'bg-accentRed/15 text-accentRed border-accentRed/30';
+        return 'bg-accentAmber/15 text-accentAmber border-accentAmber/30';
+      };
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Infrastructure Resource Inventory</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Click any resource row to inspect specifications, cost-vs-utilisation context, and missing telemetry disclosures.</p>
+          </div>
+          <span class="font-mono text-[11px] text-textsec">Showing <strong class="text-textpri">${filtered.length}</strong> sampled resources (${acc.resourceCount} total in account)</span>
+        </div>
+
+        <!-- Filter Toolbar -->
+        <div class="wb-panel p-2.5 flex flex-wrap items-center gap-2.5">
+          <div class="relative flex-1 min-w-[220px]">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-textmut absolute left-2.5 top-1/2 -translate-y-1/2"></i>
+            <input id="res-search-input" type="text" value="${state.resSearch}" placeholder="Filter by resource ID, name, instance type..." class="w-full bg-base border border-borderline rounded-[4px] pl-8 pr-3 py-1.5 text-[12px] text-textpri placeholder-textmut focus:outline-none focus:border-accentCyan" />
+          </div>
+          <select id="res-svc-filter" class="bg-base border border-borderline rounded-[4px] px-2.5 py-1.5 text-[12px] font-mono text-textpri focus:outline-none focus:border-accentCyan">
+            <option value="all">All Services</option>
+            ${uniqueServices.map(s => `<option value="${s}" ${state.resServiceFilter === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+          <select id="res-state-filter" class="bg-base border border-borderline rounded-[4px] px-2.5 py-1.5 text-[12px] font-mono text-textpri focus:outline-none focus:border-accentCyan">
+            <option value="all">All States</option>
+            ${uniqueStates.map(s => `<option value="${s}" ${state.resStateFilter === s ? 'selected' : ''}>${s}</option>`).join('')}
+          </select>
+          <button onclick="resetResourceFilters()" class="px-2.5 py-1.5 text-[11.5px] font-mono text-textsec hover:text-textpri bg-base border border-borderline rounded-[4px]">Reset</button>
+        </div>
+
+        <!-- Dense Engineering Table -->
+        <div class="wb-panel overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full wb-table text-left">
+              <thead>
+                <tr>
+                  <th class="cursor-pointer hover:text-textpri" onclick="sortResources('id')">Resource ID</th>
+                  <th class="cursor-pointer hover:text-textpri" onclick="sortResources('name')">Name</th>
+                  <th>Service</th>
+                  <th>Region</th>
+                  <th>State</th>
+                  <th>Configuration</th>
+                  <th class="text-right cursor-pointer hover:text-textpri" onclick="sortResources('cost')">30d Cost ${state.resSortCol === 'cost' ? (state.resSortDir === 'desc' ? '↓' : '↑') : ''}</th>
+                  <th class="text-right cursor-pointer hover:text-textpri" onclick="sortResources('p95Cpu')">Avg / P95 CPU</th>
+                  <th>Assessment</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filtered.length ? filtered.map(r => `
+                  <tr onclick="openResourceDrawer('${r.id}')" class="cursor-pointer">
+                    <td class="font-mono text-[11.5px] text-accentCyan whitespace-nowrap">${r.id}</td>
+                    <td class="font-medium text-textpri whitespace-nowrap">${r.name}</td>
+                    <td class="font-mono text-[11.5px] text-textsec">${r.service}</td>
+                    <td class="font-mono text-[11.5px] text-textsec">${r.region}</td>
+                    <td>
+                      <span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-textpri">
+                        <span class="w-1.5 h-1.5 rounded-full ${r.state === 'running' || r.state === 'active' || r.state === 'available' || r.state === 'in-use' || r.state === 'InService' ? 'bg-accentGreen' : 'bg-textmut'}"></span>
+                        ${r.state}
+                      </span>
+                    </td>
+                    <td class="font-mono text-[11.5px] text-textsec whitespace-nowrap">${r.config}</td>
+                    <td class="font-mono text-right text-textpri font-medium tabular-nums">${fmtUSD(r.cost)}</td>
+                    <td class="font-mono text-right tabular-nums ${r.avgCpu === null ? 'text-textmut' : r.p95Cpu < 25 ? 'text-accentAmber' : 'text-textpri'}">
+                      ${r.avgCpu === null ? 'N/A (Non-CPU)' : `${r.avgCpu}% / ${r.p95Cpu}%`}
+                    </td>
+                    <td>
+                      <span class="px-1.5 py-0.5 text-[10.5px] font-mono rounded-[3px] border ${statusBadge(r.status)}">${r.status}</span>
+                    </td>
+                  </tr>
+                `).join('') : `
+                  <tr><td colspan="9" class="text-center py-8 text-textsec font-mono">No resources match current filter criteria.</td></tr>
+                `}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      // Bind filter listeners
+      document.getElementById('res-search-input').addEventListener('input', e => {
+        state.resSearch = e.target.value;
+        renderResources(root);
+        const inp = document.getElementById('res-search-input');
+        inp.focus();
+        inp.setSelectionRange(inp.value.length, inp.value.length);
+      });
+      document.getElementById('res-svc-filter').addEventListener('change', e => { state.resServiceFilter = e.target.value; renderCurrentView(); });
+      document.getElementById('res-state-filter').addEventListener('change', e => { state.resStateFilter = e.target.value; renderCurrentView(); });
+    }
+
+    function sortResources(col) {
+      if (state.resSortCol === col) {
+        state.resSortDir = state.resSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        state.resSortCol = col;
+        state.resSortDir = 'desc';
+      }
+      renderCurrentView();
+    }
+
+    function resetResourceFilters() {
+      state.resSearch = '';
+      state.resServiceFilter = 'all';
+      state.resStateFilter = 'all';
+      renderCurrentView();
+    }
+
+    // Resource Slide-Over Drawer
+    function openResourceDrawer(resId) {
+      const acc = getAcc();
+      const res = acc.resources.find(r => r.id === resId);
+      if (!res) return;
+
+      document.getElementById('drawer-res-service').textContent = `${res.provider} · ${res.service}`;
+      document.getElementById('drawer-res-name').textContent = res.name;
+      document.getElementById('drawer-res-id').textContent = res.id;
+
+      const linkedOpp = res.oppId ? acc.opportunities.find(o => o.id === res.oppId) : null;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <!-- Core Specs -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="p-2.5 bg-base border border-borderline rounded-[4px]">
+            <div class="text-[10px] uppercase font-mono text-textmut">30d Attributed Cost</div>
+            <div class="text-[16px] font-mono font-semibold text-textpri mt-0.5 tabular-nums">${fmtUSD(res.cost)}/mo</div>
+          </div>
+          <div class="p-2.5 bg-base border border-borderline rounded-[4px]">
+            <div class="text-[10px] uppercase font-mono text-textmut">Region &amp; State</div>
+            <div class="text-[13px] font-mono text-textpri mt-1">${res.region} · <span class="text-accentGreen">${res.state}</span></div>
+          </div>
+        </div>
+
+        <div class="p-3 bg-base border border-borderline rounded-[4px] space-y-1.5">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-textsec mb-1">Configuration Details</div>
+          <div class="flex justify-between"><span class="text-textsec">Spec / Tier</span><span class="font-mono text-textpri">${res.config}</span></div>
+          <div class="flex justify-between"><span class="text-textsec">Assessment</span><span class="font-mono text-accentAmber">${res.status}</span></div>
+          <div class="flex justify-between"><span class="text-textsec">Telemetry Window</span><span class="font-mono text-textsec">30 days · 5-min rollup</span></div>
+        </div>
+
+        <!-- Telemetry & Unavailable Metric Disclosure -->
+        <div class="p-3 bg-base border border-borderline rounded-[4px] space-y-2">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-textsec">Utilisation Telemetry</div>
+          ${res.avgCpu !== null ? `
+            <div class="grid grid-cols-2 gap-2 font-mono text-[12px]">
+              <div>Avg CPU: <span class="text-accentCyan">${res.avgCpu}%</span></div>
+              <div>P95 CPU: <span class="text-accentAmber">${res.p95Cpu}%</span></div>
+            </div>
+            <div class="h-32 mt-2"><canvas id="drawer-sparkline"></canvas></div>
+          ` : `<div class="text-[11.5px] font-mono text-textmut">CPU telemetry not applicable for ${res.service} resource type. Evaluated via throughput/storage metrics.</div>`}
+
+          <div class="pt-2 border-t border-borderline text-[11.5px]">
+            ${res.memAvail
+              ? `<div class="flex justify-between font-mono"><span class="text-textsec">Memory Utilisation (Agent)</span><span class="text-accentGreen">${res.avgMem}% Avg (Measured)</span></div>`
+              : `<div class="p-2 rounded-[3px] bg-accentAmber/10 border border-accentAmber/30 text-accentAmber font-mono text-[11px]">Memory Metric: Unavailable — CloudWatch / Ops Agent not installed on this resource.</div>`
+            }
+          </div>
+        </div>
+
+        <!-- Tags -->
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-textsec mb-1.5">Discovered Resource Tags</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${Object.entries(res.tags).map(([k, v]) => `<span class="px-2 py-0.5 text-[11px] font-mono bg-base border border-borderline rounded-[3px] text-textsec">${k}: <span class="text-textpri">${v}</span></span>`).join('')}
+          </div>
+        </div>
+
+        <!-- Linked Optimisation Finding -->
+        ${linkedOpp ? `
+          <div class="p-3 rounded-[4px] bg-accentAmber/5 border border-accentAmber/30">
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-[11px] font-mono uppercase text-accentAmber font-semibold">Linked Optimisation Finding</span>
+              <span class="font-mono text-[12px] text-accentGreen font-semibold">-${fmtUSD(linkedOpp.savings)}/mo</span>
+            </div>
+            <p class="text-[12.5px] text-textpri font-medium">${linkedOpp.title}</p>
+            <button onclick="closeResourceDrawer(); navigateTo('opportunities', { oppId: '${linkedOpp.id}' });" class="mt-2 px-2.5 py-1 rounded-[4px] bg-elevated hover:bg-borderline text-accentCyan font-mono text-[11px] border border-borderline">
+              Open Investigation Details →
+            </button>
+          </div>
+        ` : ''}
+      `;
+
+      document.getElementById('resource-drawer-backdrop').classList.remove('hidden');
+      document.getElementById('resource-drawer').classList.remove('translate-x-full');
+      lucide.createIcons();
+
+      if (res.avgCpu !== null) {
+        const base = res.avgCpu;
+        const pts = Array.from({length: 14}, (_, i) => Math.min(98, Math.max(2, +(base + Math.sin(i * 0.8) * (res.p95Cpu - base) * 0.7).toFixed(1))));
+        renderChart('drawer-sparkline', {
+          type: 'line',
+          data: {
+            labels: pts.map((_, i) => `D-${14 - i}`),
+            datasets: [{
+              label: 'CPU %',
+              data: pts,
+              borderColor: '#22d3ee',
+              backgroundColor: 'rgba(34,211,238,0.1)',
+              fill: true,
+              borderWidth: 1.5,
+              pointRadius: 1.5,
+              tension: 0.25
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { grid: { display: false }, ticks: { color: CHART_TICK, font: CHART_FONT } },
+              y: { min: 0, max: 100, grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => v + '%' } }
+            }
+          }
+        });
+      }
+    }
+
+    function closeResourceDrawer() {
+      document.getElementById('resource-drawer').classList.add('translate-x-full');
+      document.getElementById('resource-drawer-backdrop').classList.add('hidden');
+      if (chartRegistry['drawer-sparkline']) {
+        chartRegistry['drawer-sparkline'].destroy();
+        delete chartRegistry['drawer-sparkline'];
+      }
+    }
+
+    // =========================================================================
+    // VIEW 4: WORKLOAD INTELLIGENCE (TIME SERIES + 7x24 HEATMAP)
+    // =========================================================================
+    const WORKLOADS = {
+      'prod-api-asg': {
+        name: 'prod-api-asg (8x m6i.4xlarge)',
+        memAvailable: false,
+        headroom: '78.6% idle CPU headroom at P95',
+        peakAvg: 21.4, offPeakAvg: 6.8,
+        p50: [9,8,7,7,8,11,15,19,21,20,18,17,19,21,20,18,15,13,11,10,9,8,8,8],
+        p95: [14,13,12,12,13,17,22,26,28,27,25,24,26,29,27,25,21,19,17,15,14,13,13,13],
+        p99: [18,17,15,15,16,21,27,31,34,33,31,29,32,35,33,30,26,24,21,19,18,17,16,16],
+        peakMult: 0.35
+      },
+      'analytics-spark-nodes': {
+        name: 'analytics-spark-nodes (6x r6i.2xlarge)',
+        memAvailable: true,
+        headroom: '10.6% headroom during nightly ETL burst',
+        peakAvg: 84.2, offPeakAvg: 11.5,
+        p50: [72,78,81,68,45,18,12,11,10,12,14,13,12,11,13,15,14,12,11,14,22,48,64,70],
+        p95: [86,91,94,82,61,28,19,17,16,18,21,19,18,17,20,22,20,18,17,21,34,62,79,84],
+        p99: [92,96,98,89,70,35,24,22,21,23,27,25,24,23,26,29,26,24,23,28,42,71,86,91],
+        peakMult: 0.95
+      },
+      'checkout-rds-primary': {
+        name: 'checkout-rds-primary (db.r6g.4xlarge)',
+        memAvailable: true,
+        headroom: '23.8% headroom at peak checkout window',
+        peakAvg: 68.4, offPeakAvg: 24.2,
+        p50: [24,22,21,20,22,28,36,45,52,56,58,61,64,62,59,57,54,48,42,38,34,31,28,26],
+        p95: [34,31,30,29,32,39,48,59,68,72,74,76,78,76,73,71,67,61,54,49,44,41,37,35],
+        p99: [41,38,36,35,38,46,56,67,76,81,83,85,87,84,82,79,75,69,62,56,51,47,44,42],
+        peakMult: 0.78
+      }
+    };
+
+    function renderWorkloads(root) {
+      const wl = WORKLOADS[state.selectedWorkload];
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const hours = Array.from({length: 24}, (_, i) => i.toString().padStart(2, '0'));
+
+      // Deterministic realistic heatmap matrix
+      const heatRows = days.map((d, di) => {
+        const isWknd = di >= 5;
+        return hours.map((h, hi) => {
+          const base = wl.p50[hi] * (isWknd ? 0.55 : 1.0);
+          const jitter = ((di * 7 + hi * 3) % 9) - 4;
+          const val = Math.max(2, Math.min(98, Math.round(base + jitter)));
+          const peak = Math.min(99, val + 11);
+          return { day: d, hour: `${h}:00`, val, peak };
+        });
+      });
+
+      const heatColor = (v) => {
+        if (v < 15) return 'bg-[#132030]';
+        if (v < 30) return 'bg-[#163a4f]';
+        if (v < 50) return 'bg-[#0e627a]';
+        if (v < 70) return 'bg-[#22a6c7]';
+        if (v < 85) return 'bg-[#f59e0b]';
+        return 'bg-[#ef4444]';
+      };
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Workload Intelligence &amp; Utilisation Patterns</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Percentile behaviour, peak vs off-peak headroom, and scheduling suitability (30-day rolling window).</p>
+          </div>
+          <select id="workload-selector" class="bg-panel border border-borderline text-textpri text-[12px] font-mono rounded-[4px] px-3 py-1.5 focus:outline-none focus:border-accentCyan">
+            ${Object.entries(WORKLOADS).map(([k, v]) => `<option value="${k}" ${k === state.selectedWorkload ? 'selected' : ''}>${v.name}</option>`).join('')}
+          </select>
+        </div>
+
+        ${!wl.memAvailable ? `
+          <div class="p-2.5 rounded-[4px] bg-accentAmber/10 border border-accentAmber/30 text-[12px] flex items-center gap-2 text-accentAmber">
+            <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+            <span><strong>Memory Metric Unavailable on subset of nodes:</strong> CloudWatch Agent not detected on <code>prod-api-03</code>. CPU percentiles are measured via hypervisor; memory lines omitted for integrity.</span>
+          </div>
+        ` : ''}
+
+        <!-- Charts Row -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-8 wb-panel p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <div>
+                <h2 class="text-[13px] font-semibold text-textpri">24-Hour CPU Utilisation Percentiles (P50 / P95 / P99)</h2>
+                <div class="text-[11px] font-mono text-textsec">UTC Hourly Aggregation · Headroom: <span class="text-accentCyan">${wl.headroom}</span></div>
+              </div>
+              <span class="font-mono text-[10.5px] px-2 py-0.5 rounded-[3px] bg-base border border-borderline text-textsec">Measured · CloudWatch</span>
+            </div>
+            <div class="h-60 relative"><canvas id="wl-percentile-chart"></canvas></div>
+          </div>
+
+          <div class="xl:col-span-4 wb-panel p-3.5 flex flex-col justify-between">
+            <div>
+              <h2 class="text-[13px] font-semibold text-textpri">Peak vs Off-Peak Utilisation</h2>
+              <div class="text-[11px] font-mono text-textsec mb-3">Business hours (08–20 UTC) vs Off-hours</div>
+              <div class="h-44 relative"><canvas id="wl-peak-chart"></canvas></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-3 border-t border-borderline text-[11.5px] font-mono">
+              <div class="p-2 bg-base rounded-[4px] border border-borderline">
+                <div class="text-textmut text-[10px]">PEAK AVG CPU</div>
+                <div class="text-accentCyan text-[14px] font-semibold">${wl.peakAvg}%</div>
+              </div>
+              <div class="p-2 bg-base rounded-[4px] border border-borderline">
+                <div class="text-textmut text-[10px]">OFF-PEAK AVG</div>
+                <div class="text-accentAmber text-[14px] font-semibold">${wl.offPeakAvg}%</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 7x24 Hour-of-Day vs Day-of-Week Heatmap -->
+        <div class="wb-panel p-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-[13px] font-semibold text-textpri">Hour-of-Day × Day-of-Week CPU Utilisation Heatmap</h2>
+              <div class="text-[11px] font-mono text-textsec">Hover any cell to inspect average and peak CPU% for scheduling &amp; autoscaling tuning.</div>
+            </div>
+            <div class="flex items-center gap-2 text-[10.5px] font-mono text-textsec">
+              <span>0%</span>
+              <span class="w-3 h-3 rounded-[2px] bg-[#132030]"></span>
+              <span class="w-3 h-3 rounded-[2px] bg-[#163a4f]"></span>
+              <span class="w-3 h-3 rounded-[2px] bg-[#0e627a]"></span>
+              <span class="w-3 h-3 rounded-[2px] bg-[#22a6c7]"></span>
+              <span class="w-3 h-3 rounded-[2px] bg-[#f59e0b]"></span>
+              <span class="w-3 h-3 rounded-[2px] bg-[#ef4444]"></span>
+              <span>95%+</span>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <div class="min-w-[680px]">
+              <!-- Hour headers -->
+              <div class="grid grid-cols-[44px_repeat(24,1fr)] gap-1 mb-1 text-[10px] font-mono text-textmut text-center">
+                <div></div>
+                ${hours.map(h => `<div>${h}</div>`).join('')}
+              </div>
+              <!-- Day rows -->
+              <div class="space-y-1">
+                ${heatRows.map((row, rIdx) => `
+                  <div class="grid grid-cols-[44px_repeat(24,1fr)] gap-1 items-center">
+                    <div class="text-[11px] font-mono text-textsec">${days[rIdx]}</div>
+                    ${row.map(c => `
+                      <div class="hm-cell h-6 ${heatColor(c.val)}" title="${c.day} ${c.hour} UTC — Avg CPU: ${c.val}% | Peak: ${c.peak}%"></div>
+                    `).join('')}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rightsizing & Scheduling Candidates -->
+        <div class="wb-panel overflow-hidden">
+          <div class="px-3.5 py-2.5 border-b border-borderline text-[13px] font-semibold text-textpri">Workload Rightsizing &amp; Scheduling Candidates</div>
+          <div class="overflow-x-auto">
+            <table class="w-full wb-table text-left">
+              <thead>
+                <tr><th>Workload Group</th><th>Current Fleet</th><th class="text-right">P95 CPU</th><th class="text-right">Off-Peak Ratio</th><th>Recommended Action</th><th class="text-right">Est. Monthly Impact</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-medium text-textpri">prod-api-asg</td>
+                  <td class="font-mono text-textsec">8x m6i.4xlarge</td>
+                  <td class="font-mono text-right text-accentAmber">21.4%</td>
+                  <td class="font-mono text-right text-textsec">3.1x drop</td>
+                  <td class="text-textpri">Downsize to m6i.2xlarge + target tracking ASG</td>
+                  <td class="font-mono text-right text-accentGreen font-semibold">-$3,920/mo</td>
+                </tr>
+                <tr>
+                  <td class="font-medium text-textpri">analytics-spark-nodes</td>
+                  <td class="font-mono text-textsec">6x r6i.2xlarge</td>
+                  <td class="font-mono text-right text-accentRed">94.0%</td>
+                  <td class="font-mono text-right text-accentCyan">7.3x drop</td>
+                  <td class="text-textpri">Convert to ephemeral EMR/Spot during 00–05 UTC batch</td>
+                  <td class="font-mono text-right text-accentGreen font-semibold">-$1,480/mo</td>
+                </tr>
+                <tr>
+                  <td class="font-medium text-textpri">checkout-rds-primary</td>
+                  <td class="font-mono text-textsec">db.r6g.4xlarge</td>
+                  <td class="font-mono text-right text-accentGreen">76.2%</td>
+                  <td class="font-mono text-right text-textsec">2.8x drop</td>
+                  <td class="text-textsec">Properly sized — retain current class, add 1yr RI</td>
+                  <td class="font-mono text-right text-accentCyan">-$1,120/mo (RI)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('workload-selector').addEventListener('change', e => {
+        state.selectedWorkload = e.target.value;
+        renderCurrentView();
+      });
+
+      renderChart('wl-percentile-chart', {
+        type: 'line',
+        data: {
+          labels: hours.map(h => `${h}:00`),
+          datasets: [
+            { label: 'P99 CPU %', data: wl.p99, borderColor: '#f59e0b', borderDash: [3, 3], borderWidth: 1.5, pointRadius: 0, tension: 0.25 },
+            { label: 'P95 CPU %', data: wl.p95, borderColor: '#22d3ee', backgroundColor: 'rgba(34,211,238,0.08)', fill: true, borderWidth: 2, pointRadius: 1.5, tension: 0.25 },
+            { label: 'P50 CPU %', data: wl.p50, borderColor: '#3b82f6', borderWidth: 1.5, pointRadius: 0, tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { labels: { color: '#8b949e', font: CHART_FONT, boxWidth: 12 } } },
+          scales: {
+            x: { grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, maxTicksLimit: 12 } },
+            y: { min: 0, max: 100, grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => v + '%' } }
+          }
+        }
+      });
+
+      renderChart('wl-peak-chart', {
+        type: 'bar',
+        data: {
+          labels: ['Peak Window', 'Off-Peak Window'],
+          datasets: [{
+            label: 'Avg CPU %',
+            data: [wl.peakAvg, wl.offPeakAvg],
+            backgroundColor: ['#22d3ee', '#3b82f6'],
+            borderRadius: 2,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: CHART_TICK, font: CHART_FONT } },
+            y: { min: 0, max: 100, grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => v + '%' } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // VIEW 5: ARCHITECTURE EXPLORER (INTERACTIVE SVG DEPENDENCY GRAPH)
+    // =========================================================================
+    const ARCH_NODES = [
+      { id: 'cf-edge', label: 'CloudFront CDN', sub: 'Edge Distribution', layer: 'network', x: 50, y: 155, cost: '$1,920/mo', config: '6 distributions · 21.4 TB/mo', evidence: 'Route53 Alias + CloudFront API' },
+      { id: 'alb-core', label: 'prod-core-alb', sub: 'Application LB', layer: 'network', x: 240, y: 155, cost: '$410/mo', config: 'Dual-AZ · TLS 1.3 · 42k RPS', evidence: 'ELBv2 DescribeTargetHealth' },
+      { id: 'eks-prod', label: 'EKS prod-cluster', sub: '46 Worker Nodes', layer: 'compute', x: 450, y: 80, cost: '$12,180/mo', config: 'v1.30 · m6i.2xlarge + Fargate', evidence: 'EKS API + VPC Flow Logs' },
+      { id: 'ec2-api', label: 'prod-api-asg', sub: '8x m6i.4xlarge', layer: 'compute', x: 450, y: 230, cost: '$4,496/mo', config: 'Overprovisioned (P95 CPU 21%)', evidence: 'AutoScaling + Target Group' },
+      { id: 'nat-gw', label: 'VPC NAT Gateway', sub: 'us-east-1a/1b', layer: 'network', x: 450, y: 365, cost: '$8,740/mo', config: '142.8 TB/mo · ANOMALY (+64%)', evidence: 'VPC Route Tables + Flow Logs' },
+      { id: 'rds-aurora', label: 'Aurora PostgreSQL', sub: 'db.r6g.4xlarge', layer: 'data', x: 700, y: 105, cost: '$18,640/mo', config: 'Multi-AZ · 2.1B IOs/mo', evidence: 'Security Group 5432 + Flow Logs' },
+      { id: 's3-lake', label: 'S3 Data Lake', sub: '188 TB Standard', layer: 'data', x: 700, y: 255, cost: '$6,490/mo', config: '62 buckets · Missing VPC Endpoint', evidence: 'IAM Role Policy (Inferred)' },
+      { id: 'ebs-pool', label: 'EBS Storage Pool', sub: '43 TB (gp2/gp3)', layer: 'data', x: 700, y: 370, cost: '$4,820/mo', config: '24 legacy gp2 volumes', evidence: 'EC2 BlockDeviceMappings' }
+    ];
+
+    const ARCH_EDGES = [
+      { from: 'cf-edge', to: 'alb-core', type: 'discovered', label: 'HTTPS 443' },
+      { from: 'alb-core', to: 'eks-prod', type: 'discovered', label: 'TargetGroup' },
+      { from: 'alb-core', to: 'ec2-api', type: 'discovered', label: 'TargetGroup' },
+      { from: 'eks-prod', to: 'rds-aurora', type: 'discovered', label: 'TCP 5432' },
+      { from: 'ec2-api', to: 'rds-aurora', type: 'discovered', label: 'TCP 5432' },
+      { from: 'ec2-api', to: 'nat-gw', type: 'discovered', label: 'Egress 121TB' },
+      { from: 'eks-prod', to: 's3-lake', type: 'inferred', label: 'IAM S3 Read' },
+      { from: 'nat-gw', to: 's3-lake', type: 'inferred', label: 'Public S3 Route' },
+      { from: 'ec2-api', to: 'ebs-pool', type: 'discovered', label: 'Attached Vols' },
+      { from: 'eks-prod', to: 'ebs-pool', type: 'unknown', label: 'CSI Unverified' }
+    ];
+
+    function renderArchitecture(root) {
+      const selNode = ARCH_NODES.find(n => n.id === state.archSelectedNode) || ARCH_NODES[2];
+      const connectedEdges = ARCH_EDGES.filter(e => e.from === selNode.id || e.to === selNode.id);
+
+      const nodePos = {};
+      ARCH_NODES.forEach(n => nodePos[n.id] = { cx: n.x + 80, cy: n.y + 30 });
+
+      const edgeStyle = (t) => {
+        if (t === 'discovered') return { stroke: '#22d3ee', dash: '' };
+        if (t === 'inferred') return { stroke: '#f59e0b', dash: '6,4' };
+        return { stroke: '#6e7681', dash: '2,4' };
+      };
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Architecture &amp; Dependency Explorer</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Interactive topology distinguishing API/Flow-Log verified edges from IAM-inferred or unverified relationships.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11.5px] font-mono">
+            <button onclick="toggleArchCost()" class="px-2.5 py-1 rounded-[4px] border ${state.archCostOverlay ? 'bg-accentCyan/15 text-accentCyan border-accentCyan/40' : 'bg-panel text-textsec border-borderline'}">
+              Cost Overlay: ${state.archCostOverlay ? 'ON' : 'OFF'}
+            </button>
+            <select id="arch-layer-filter" class="bg-panel border border-borderline rounded-[4px] px-2 py-1 text-textpri">
+              <option value="all" ${state.archLayerFilter === 'all' ? 'selected' : ''}>Layer: All</option>
+              <option value="network" ${state.archLayerFilter === 'network' ? 'selected' : ''}>Layer: Edge / Network</option>
+              <option value="compute" ${state.archLayerFilter === 'compute' ? 'selected' : ''}>Layer: Compute</option>
+              <option value="data" ${state.archLayerFilter === 'data' ? 'selected' : ''}>Layer: Data &amp; Storage</option>
+            </select>
+            <button onclick="zoomArch(0.1)" class="px-2 py-1 bg-panel border border-borderline rounded-[4px] text-textsec hover:text-textpri">+</button>
+            <button onclick="zoomArch(-0.1)" class="px-2 py-1 bg-panel border border-borderline rounded-[4px] text-textsec hover:text-textpri">−</button>
+            <button onclick="resetArchZoom()" class="px-2 py-1 bg-panel border border-borderline rounded-[4px] text-textsec hover:text-textpri">Reset</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Interactive SVG Canvas -->
+          <div class="xl:col-span-8 wb-panel flex flex-col overflow-hidden">
+            <!-- Legend Bar -->
+            <div class="px-3.5 py-2 border-b border-borderline bg-[#0e131b] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-textsec">
+              <div class="flex flex-wrap items-center gap-4">
+                <span class="flex items-center gap-1.5"><span class="w-5 h-0.5 bg-accentCyan inline-block"></span> Discovered (Flow Logs / API)</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-0.5 border-t-2 border-dashed border-accentAmber inline-block"></span> Inferred (IAM / DNS)</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-0.5 border-t-2 border-dotted border-textmut inline-block"></span> Unknown / Unverified</span>
+              </div>
+              <span>Click any node to inspect</span>
+            </div>
+
+            <div class="bg-[#0b0f14] overflow-auto h-[460px] flex items-center justify-center p-2">
+              <svg viewBox="0 0 920 450" class="w-full h-full min-w-[720px]" style="transform: scale(${state.archZoom}); transform-origin: center;">
+                <defs>
+                  <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+                    <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#141b26" stroke-width="1"/>
+                  </pattern>
+                </defs>
+                <rect width="920" height="450" fill="url(#grid)" />
+
+                <!-- Edges -->
+                ${ARCH_EDGES.map(e => {
+                  const p1 = nodePos[e.from];
+                  const p2 = nodePos[e.to];
+                  const st = edgeStyle(e.type);
+                  const isRel = e.from === selNode.id || e.to === selNode.id;
+                  const midX = (p1.cx + p2.cx) / 2;
+                  const midY = (p1.cy + p2.cy) / 2;
+                  return `
+                    <g class="arch-edge" opacity="${isRel ? '1' : '0.32'}">
+                      <line x1="${p1.cx}" y1="${p1.cy}" x2="${p2.cx}" y2="${p2.cy}" stroke="${st.stroke}" stroke-width="${isRel ? 2.2 : 1.3}" stroke-dasharray="${st.dash}" />
+                      ${isRel ? `<rect x="${midX - 38}" y="${midY - 9}" width="76" height="16" rx="2" fill="#0b0f14" stroke="#232c3d" />
+                      <text x="${midX}" y="${midY + 2}" text-anchor="middle" fill="${st.stroke}" font-size="9" font-family="JetBrains Mono">${e.label}</text>` : ''}
+                    </g>
+                  `;
+                }).join('')}
+
+                <!-- Nodes -->
+                ${ARCH_NODES.map(n => {
+                  const isSel = n.id === selNode.id;
+                  const dimmed = state.archLayerFilter !== 'all' && n.layer !== state.archLayerFilter;
+                  const strokeCol = isSel ? '#22d3ee' : n.id === 'nat-gw' ? '#ef4444' : '#232c3d';
+                  return `
+                    <g class="arch-node" opacity="${dimmed ? '0.25' : '1'}" onclick="selectArchNode('${n.id}')">
+                      <rect class="node-box" x="${n.x}" y="${n.y}" width="160" height="60" rx="4" fill="${isSel ? '#161d29' : '#11161f'}" stroke="${strokeCol}" stroke-width="${isSel ? 2 : 1.2}" />
+                      <text x="${n.x + 10}" y="${n.y + 22}" fill="#e6edf3" font-size="11.5" font-weight="600" font-family="Inter">${n.label}</text>
+                      <text x="${n.x + 10}" y="${n.y + 39}" fill="#8b949e" font-size="10" font-family="JetBrains Mono">${n.sub}</text>
+                      ${state.archCostOverlay ? `
+                        <rect x="${n.x + 86}" y="${n.y - 11}" width="74" height="18" rx="3" fill="#0e131b" stroke="${n.id === 'nat-gw' ? '#ef4444' : '#22d3ee'}" stroke-width="1" />
+                        <text x="${n.x + 123}" y="${n.y + 1}" text-anchor="middle" fill="${n.id === 'nat-gw' ? '#ef4444' : '#22d3ee'}" font-size="9.5" font-weight="600" font-family="JetBrains Mono">${n.cost}</text>
+                      ` : ''}
+                    </g>
+                  `;
+                }).join('')}
+              </svg>
+            </div>
+          </div>
+
+          <!-- Right: Architecture Node Inspector -->
+          <div class="xl:col-span-4 wb-panel p-4 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between border-b border-borderline pb-2.5">
+                <div>
+                  <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-[3px] bg-elevated text-accentCyan border border-borderline">${selNode.layer}</span>
+                  <h2 class="text-[15px] font-semibold text-textpri mt-1">${selNode.label}</h2>
+                  <div class="text-[11.5px] font-mono text-textsec">${selNode.sub}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[10px] font-mono text-textmut uppercase">Monthly Cost</div>
+                  <div class="text-[15px] font-mono font-semibold text-accentCyan">${selNode.cost}</div>
+                </div>
+              </div>
+
+              <div class="p-2.5 bg-base border border-borderline rounded-[4px] text-[12px] space-y-1.5">
+                <div class="flex justify-between"><span class="text-textsec">Configuration</span><span class="font-mono text-textpri text-right">${selNode.config}</span></div>
+                <div class="flex justify-between"><span class="text-textsec">Discovery Source</span><span class="font-mono text-accentGreen text-right">${selNode.evidence}</span></div>
+              </div>
+
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-textsec mb-2">Connected Relationships (${connectedEdges.length})</div>
+                <div class="space-y-1.5">
+                  ${connectedEdges.map(e => {
+                    const dir = e.from === selNode.id ? 'Downstream →' : '← Upstream';
+                    const peerId = e.from === selNode.id ? e.to : e.from;
+                    const peer = ARCH_NODES.find(n => n.id === peerId);
+                    const badge = e.type === 'discovered' ? 'text-accentCyan border-accentCyan/30' : e.type === 'inferred' ? 'text-accentAmber border-accentAmber/30' : 'text-textmut border-borderline';
+                    return `
+                      <div onclick="selectArchNode('${peer.id}')" class="p-2 bg-base hover:bg-elevated border border-borderline rounded-[4px] cursor-pointer flex items-center justify-between text-[11.5px]">
+                        <div>
+                          <span class="font-mono text-[10px] text-textmut">${dir}</span>
+                          <div class="font-medium text-textpri">${peer.label}</div>
+                        </div>
+                        <div class="text-right">
+                          <span class="px-1.5 py-0.5 font-mono text-[10px] rounded-[3px] border ${badge}">${e.type}</span>
+                          <div class="font-mono text-[10px] text-textsec mt-0.5">${e.label}</div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-borderline text-[11px] font-mono text-textmut">
+              Read-only topology graph. Unknown/unverified edges indicate missing VPC Flow Logs or Kubernetes CNI telemetry.
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('arch-layer-filter').addEventListener('change', e => {
+        state.archLayerFilter = e.target.value;
+        renderCurrentView();
+      });
+    }
+
+    function selectArchNode(id) { state.archSelectedNode = id; renderCurrentView(); }
+    function toggleArchCost() { state.archCostOverlay = !state.archCostOverlay; renderCurrentView(); }
+    function zoomArch(delta) { state.archZoom = Math.max(0.7, Math.min(1.4, +(state.archZoom + delta).toFixed(1))); renderCurrentView(); }
+    function resetArchZoom() { state.archZoom = 1; renderCurrentView(); }
+
+    // =========================================================================
+    // VIEW 6: OPPORTUNITIES (PRIORITISED OPTIMISATION WORKSPACE)
+    // =========================================================================
+    function renderOpportunities(root) {
+      const acc = getAcc();
+      const filtered = acc.opportunities.filter(o => {
+        if (state.oppRiskFilter !== 'all' && o.risk !== state.oppRiskFilter) return false;
+        if (state.oppConfFilter !== 'all' && o.confidence !== state.oppConfFilter) return false;
+        return true;
+      });
+
+      if (!state.selectedOppId || !filtered.some(o => o.id === state.selectedOppId)) {
+        state.selectedOppId = filtered.length ? filtered[0].id : null;
+      }
+      const activeOpp = filtered.find(o => o.id === state.selectedOppId);
+      const totalFilteredSavings = filtered.reduce((s, o) => s + o.savings, 0);
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Optimisation Opportunities Workspace</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Actionable engineering findings backed by observed telemetry, pricing evidence, and trade-off analysis. Read-only.</p>
+          </div>
+          <div class="flex items-center gap-2 text-[11.5px] font-mono">
+            <select id="opp-risk-filter" class="bg-panel border border-borderline rounded-[4px] px-2.5 py-1 text-textpri">
+              <option value="all" ${state.oppRiskFilter === 'all' ? 'selected' : ''}>Risk: All</option>
+              <option value="Low" ${state.oppRiskFilter === 'Low' ? 'selected' : ''}>Risk: Low</option>
+              <option value="Medium" ${state.oppRiskFilter === 'Medium' ? 'selected' : ''}>Risk: Medium</option>
+              <option value="High" ${state.oppRiskFilter === 'High' ? 'selected' : ''}>Risk: High</option>
+            </select>
+            <select id="opp-conf-filter" class="bg-panel border border-borderline rounded-[4px] px-2.5 py-1 text-textpri">
+              <option value="all" ${state.oppConfFilter === 'all' ? 'selected' : ''}>Confidence: All</option>
+              <option value="High" ${state.oppConfFilter === 'High' ? 'selected' : ''}>Confidence: High</option>
+              <option value="Medium" ${state.oppConfFilter === 'Medium' ? 'selected' : ''}>Confidence: Medium</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Master List -->
+          <div class="xl:col-span-5 wb-panel overflow-hidden flex flex-col">
+            <div class="px-3.5 py-2.5 border-b border-borderline bg-[#0e131b] flex items-center justify-between text-[12px]">
+              <span class="font-semibold text-textpri">${filtered.length} Findings</span>
+              <span class="font-mono text-accentGreen">Total Est: -${fmtUSD(totalFilteredSavings)}/mo</span>
+            </div>
+            <div class="divide-y divide-[#1b2332] max-h-[580px] overflow-y-auto">
+              ${filtered.length ? filtered.map(o => `
+                <div onclick="selectOpp('${o.id}')" class="p-3.5 cursor-pointer transition-colors ${activeOpp && o.id === activeOpp.id ? 'bg-elevated border-l-2 border-accentAmber' : 'hover:bg-elevated/60'}">
+                  <div class="flex items-start justify-between gap-2">
+                    <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded-[3px] bg-base border border-borderline text-textsec">${o.category}</span>
+                    <span class="font-mono text-[13px] font-semibold text-accentGreen tabular-nums">-${fmtUSD(o.savings)}/mo</span>
+                  </div>
+                  <div class="text-[13px] font-medium text-textpri mt-1.5 leading-snug">${o.title}</div>
+                  <div class="text-[11px] font-mono text-textsec mt-1.5 flex items-center justify-between">
+                    <span class="truncate">${o.resource}</span>
+                    <span class="shrink-0 ml-2">Risk: <strong class="${o.risk === 'Low' ? 'text-accentGreen' : 'text-accentAmber'}">${o.risk}</strong> · Conf: <strong class="text-accentCyan">${o.confidence}</strong></span>
+                  </div>
+                </div>
+              `).join('') : `<div class="p-6 text-center text-textmut font-mono text-[12px]">No findings match filter criteria.</div>`}
+            </div>
+          </div>
+
+          <!-- Detail Engineering Pane -->
+          <div class="xl:col-span-7 wb-panel p-4">
+            ${activeOpp ? `
+              <div class="space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 border-b border-borderline pb-3">
+                  <div>
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] bg-accentAmber/15 text-accentAmber border border-accentAmber/30">${activeOpp.category}</span>
+                      <span class="px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] bg-base border border-borderline text-textsec">Risk: ${activeOpp.risk}</span>
+                      <span class="px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] bg-accentCyan/15 text-accentCyan border border-accentCyan/30">Confidence: ${activeOpp.confidence}</span>
+                    </div>
+                    <h2 class="text-[15px] font-semibold text-textpri">${activeOpp.title}</h2>
+                    <div class="text-[11.5px] font-mono text-textsec mt-0.5">Affected Resource: <span class="text-textpri">${activeOpp.resource}</span></div>
+                  </div>
+                  <div class="text-right bg-base border border-accentGreen/30 px-3 py-2 rounded-[4px]">
+                    <div class="text-[10px] font-mono uppercase text-textmut">Estimated Monthly Savings</div>
+                    <div class="text-[18px] font-mono font-semibold text-accentGreen tabular-nums">-${fmtUSD(activeOpp.savings)}/mo</div>
+                    <div class="text-[10px] font-mono text-textsec">${fmtUSD(activeOpp.savings * 12)}/yr run-rate</div>
+                  </div>
+                </div>
+
+                <!-- Before vs After Config Diff Table -->
+                <div class="border border-borderline rounded-[4px] overflow-hidden">
+                  <div class="px-3 py-1.5 bg-[#0e131b] border-b border-borderline text-[11px] font-mono uppercase text-textsec">Configuration Diff (Current vs Proposed)</div>
+                  <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-borderline text-[12px]">
+                    <div class="p-3 bg-accentRed/5">
+                      <div class="text-[10.5px] font-mono text-accentRed uppercase mb-1">- Current Configuration</div>
+                      <div class="font-mono text-textpri leading-relaxed">${activeOpp.currentCfg}</div>
+                    </div>
+                    <div class="p-3 bg-accentGreen/5">
+                      <div class="text-[10.5px] font-mono text-accentGreen uppercase mb-1">+ Proposed Configuration</div>
+                      <div class="font-mono text-textpri leading-relaxed">${activeOpp.proposedCfg}</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Engineering Impact Assessments -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-[12px]">
+                  <div class="p-2.5 bg-base border border-borderline rounded-[4px]">
+                    <div class="text-[10.5px] font-mono uppercase text-accentCyan mb-1">Performance Impact</div>
+                    <p class="text-textsec leading-relaxed">${activeOpp.perfImpact}</p>
+                  </div>
+                  <div class="p-2.5 bg-base border border-borderline rounded-[4px]">
+                    <div class="text-[10.5px] font-mono uppercase text-accentAmber mb-1">Reliability Impact</div>
+                    <p class="text-textsec leading-relaxed">${activeOpp.relImpact}</p>
+                  </div>
+                  <div class="p-2.5 bg-base border border-borderline rounded-[4px]">
+                    <div class="text-[10.5px] font-mono uppercase text-accentGreen mb-1">Security Impact</div>
+                    <p class="text-textsec leading-relaxed">${activeOpp.secImpact}</p>
+                  </div>
+                </div>
+
+                <!-- Supporting Telemetry Evidence -->
+                <div class="p-3 bg-base border border-borderline rounded-[4px]">
+                  <div class="text-[11px] font-mono uppercase text-textsec mb-2">Supporting Telemetry Evidence</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11.5px] font-mono">
+                    <div><span class="text-textmut block text-[10px]">OBSERVATION WINDOW</span><span class="text-textpri">${activeOpp.evidence.window}</span></div>
+                    <div><span class="text-textmut block text-[10px]">KEY MEASUREMENT</span><span class="text-accentCyan">${activeOpp.evidence.metric}</span></div>
+                    <div><span class="text-textmut block text-[10px]">DATA SOURCE</span><span class="text-textpri">${activeOpp.evidence.source}</span></div>
+                  </div>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-borderline text-[11px] font-mono text-textmut">
+                  <span>Read-only platform: Apply changes via Terraform / IaC pull request.</span>
+                  <button onclick="showToast('Copied IaC investigation brief to clipboard (Demo)')" class="px-2.5 py-1 bg-elevated hover:bg-borderline text-textpri rounded-[4px] border border-borderline">Copy Engineering Brief</button>
+                </div>
+              </div>
+            ` : `<div class="p-8 text-center text-textmut font-mono">Select a finding to inspect details.</div>`}
+          </div>
+        </div>
+      `;
+
+      document.getElementById('opp-risk-filter').addEventListener('change', e => { state.oppRiskFilter = e.target.value; renderCurrentView(); });
+      document.getElementById('opp-conf-filter').addEventListener('change', e => { state.oppConfFilter = e.target.value; renderCurrentView(); });
+    }
+
+    function selectOpp(id) { state.selectedOppId = id; renderCurrentView(); }
+
+    // =========================================================================
+    // VIEW 7: AI INVESTIGATION (CONTEXT-AWARE ENGINEERING ASSISTANT)
+    // =========================================================================
+    function renderAI(root) {
+      const acc = getAcc();
+      const prompts = [
+        'Why is EC2 expenditure up 18%?',
+        'Which instances are overprovisioned?',
+        'Explain the NAT Gateway anomaly',
+        'Compare m6i.4xlarge vs m7g.2xlarge'
+      ];
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">AI Cloud Engineering Investigation</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Context-aware FinOps &amp; architecture assistant grounded strictly in active account telemetry (Demo Simulation).</p>
+          </div>
+          <span class="font-mono text-[11px] px-2 py-0.5 rounded-[3px] bg-elevated border border-borderline text-accentCyan">Context: ${acc.provider} · ${acc.name}</span>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Chat Workspace -->
+          <div class="xl:col-span-8 wb-panel flex flex-col h-[580px]">
+            <!-- Messages Area -->
+            <div id="ai-chat-feed" class="flex-1 overflow-y-auto p-4 space-y-4">
+              ${state.aiMessages.map(m => m.role === 'user' ? `
+                <div class="flex justify-end">
+                  <div class="max-w-xl bg-accentBlue/15 border border-accentBlue/30 rounded-[4px] px-3.5 py-2 text-[12.5px] text-textpri">
+                    <div class="text-[10px] font-mono text-accentBlue mb-0.5">ENGINEER QUERY</div>
+                    ${m.text}
+                  </div>
+                </div>
+              ` : `
+                <div class="flex justify-start">
+                  <div class="max-w-2xl bg-base border border-borderline rounded-[4px] p-3.5 text-[12.5px] space-y-2">
+                    <div class="flex items-center gap-1.5 text-[10.5px] font-mono text-accentCyan">
+                      <i data-lucide="terminal" class="w-3.5 h-3.5"></i> CLOUDINTEL ASSISTANT · EVIDENCE-GROUNDED
+                    </div>
+                    <p class="text-textpri font-medium">${m.summary}</p>
+                    <ul class="list-disc pl-5 space-y-1.5 text-textsec leading-relaxed">
+                      ${m.bullets.map(b => `<li>${b}</li>`).join('')}
+                    </ul>
+                    <div class="pt-2 border-t border-borderline text-[11px] font-mono text-textmut">${m.evidence}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <!-- Prompt Chips & Input -->
+            <div class="p-3 border-t border-borderline bg-[#0e131b] space-y-2.5">
+              <div class="flex flex-wrap gap-1.5">
+                ${prompts.map(p => `
+                  <button onclick="submitAIQuery('${p.replace(/'/g, "\\'")}')" class="px-2 py-1 text-[11px] font-mono rounded-[3px] bg-panel hover:bg-elevated text-textsec hover:text-accentCyan border border-borderline transition-colors">
+                    ${p}
+                  </button>
+                `).join('')}
+              </div>
+              <form id="ai-form" class="flex gap-2">
+                <input id="ai-input" type="text" placeholder="Ask about cost drivers, instance sizing, anomalies, or alternative architectures..." class="flex-1 bg-base border border-borderline rounded-[4px] px-3 py-1.5 text-[12.5px] text-textpri placeholder-textmut focus:outline-none focus:border-accentCyan" />
+                <button type="submit" class="px-3.5 py-1.5 rounded-[4px] bg-accentCyan/15 hover:bg-accentCyan/25 text-accentCyan border border-accentCyan/40 font-mono text-[12px] font-medium">Investigate</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Right Contextual Investigation Panel -->
+          <div class="xl:col-span-4 space-y-4">
+            <div class="wb-panel p-3.5 space-y-2.5">
+              <div class="text-[11.5px] font-semibold uppercase tracking-wider text-textsec">Active Investigation Context</div>
+              <div class="text-[12px] font-mono space-y-1.5">
+                <div class="flex justify-between"><span class="text-textmut">Account</span><span class="text-textpri">${acc.name}</span></div>
+                <div class="flex justify-between"><span class="text-textmut">MTD Spend</span><span class="text-accentCyan">${fmtUSD(acc.mtdSpend)}</span></div>
+                <div class="flex justify-between"><span class="text-textmut">Telemetry</span><span class="text-accentAmber">${acc.coveragePct}% (Mem partial)</span></div>
+              </div>
+            </div>
+
+            <div class="wb-panel p-3.5">
+              <div class="text-[11.5px] font-semibold uppercase tracking-wider text-textsec mb-2">Pinned Anomalies</div>
+              <div class="space-y-2">
+                ${acc.anomalies.map(a => `
+                  <div class="p-2 bg-base border border-borderline rounded-[4px] text-[11.5px]">
+                    <div class="flex justify-between font-mono">
+                      <span class="text-textpri font-medium">${a.service}</span>
+                      <span class="text-accentRed">${a.delta}</span>
+                    </div>
+                    <p class="text-textsec text-[11px] mt-0.5">${a.signal}</p>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="wb-panel p-3.5">
+              <div class="text-[11.5px] font-semibold uppercase tracking-wider text-textsec mb-2">Evidence Grounding Rules</div>
+              <ul class="text-[11.5px] text-textsec space-y-1.5 list-disc pl-4">
+                <li>Cites Cost Explorer &amp; CloudWatch metrics only.</li>
+                <li>Flags missing memory agent coverage before recommending downsizes.</li>
+                <li>Never executes mutating cloud API calls.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('ai-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const inp = document.getElementById('ai-input');
+        const q = inp.value.trim();
+        if (q) submitAIQuery(q);
+      });
+
+      const feed = document.getElementById('ai-chat-feed');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function submitAIQuery(query) {
+      const acc = getAcc();
+      state.aiMessages.push({ role: 'user', text: query });
+
+      const ql = query.toLowerCase();
+      let reply;
+      if (ql.includes('nat')) {
+        reply = {
+          summary: 'NAT Gateway spend surged +64.3% ($8,740 MTD) due to S3/ECR data processing in us-east-1.',
+          bullets: [
+            '<code>nat-0827fa91c2b8e4410</code> processed 142.8 TB this month ($6,426 in data processing fees at $0.045/GB).',
+            'VPC Flow Logs confirm 85% of bytes target S3 and ECR public IPs from private subnets.',
+            '<strong>Recommendation:</strong> Add a free S3 Gateway Endpoint to route tables <code>rtb-0a41...</code> and <code>rtb-0b82...</code> to save ~$5,480/mo with zero downtime.'
+          ],
+          evidence: 'Evidence: VPC Flow Logs (30d) + Cost Explorer UsageType USE1-NatGateway-Bytes.'
+        };
+      } else if (ql.includes('m6i') || ql.includes('m7g') || ql.includes('compare')) {
+        reply = {
+          summary: 'Architecture Comparison: m6i.4xlarge (x86) vs m7g.2xlarge (Graviton3 ARM64)',
+          bullets: [
+            '<strong>m6i.4xlarge (Current):</strong> 16 vCPU, 64 GiB · $0.768/hr (~$562/mo On-Demand). Current P95 CPU is only 21.4%.',
+            '<strong>m7g.2xlarge (Proposed ARM64):</strong> 8 vCPU, 32 GiB · $0.326/hr (~$238/mo On-Demand) — <strong>57.6% unit cost reduction</strong> with ~18% higher per-vCPU throughput.',
+            '<strong>Engineering Trade-off:</strong> Requires multi-arch container image build (linux/arm64) and verification of memory usage on <code>prod-api-03</code> where CW Agent is missing.'
+          ],
+          evidence: 'Evidence: AWS On-Demand Pricing API (us-east-1) + CloudWatch 30d CPU Percentiles.'
+        };
+      } else if (ql.includes('overprovisioned') || ql.includes('rightsize')) {
+        reply = {
+          summary: `Detected ${acc.opportunities.length} optimisation candidates in ${acc.name} totaling ~${fmtUSD(acc.estMonthlySavings)}/mo:`,
+          bullets: acc.opportunities.slice(0, 3).map(o => `<strong>${o.resource}</strong>: ${o.title} (Est. -${fmtUSD(o.savings)}/mo · Confidence: ${o.confidence}).`),
+          evidence: `Evidence: 30d CloudWatch/Monitoring metrics (${acc.coveragePct}% OS agent coverage).`
+        };
+      } else {
+        reply = {
+          summary: `Analysis for "${query}" in ${acc.provider} · ${acc.name}:`,
+          bullets: [
+            `Current MTD spend is <strong>${fmtUSD(acc.mtdSpend)}</strong> (${acc.variancePct > 0 ? '+' : ''}${acc.variancePct}% vs previous period).`,
+            `Top service driver is <strong>${acc.services[0].name}</strong> at ${fmtUSD(acc.services[0].mtd)} (${acc.services[0].share}% share).`,
+            `Highest-confidence immediate action: ${acc.opportunities[0].title} (-${fmtUSD(acc.opportunities[0].savings)}/mo).`
+          ],
+          evidence: `Evidence: ${acc.provider} Billing Export + Resource Inventory (${acc.resourceCount} resources).`
+        };
+      }
+
+      state.aiMessages.push({ role: 'assistant', ...reply });
+      renderCurrentView();
+    }
+
+    // =========================================================================
+    // VIEW 8: MIGRATION ARCHITECT (MULTI-CLOUD PLANNING ONLY)
+    // =========================================================================
+    function renderMigration(root) {
+      const isGCP = state.migTarget === 'GCP';
+      const isOpt = state.migMode === 'optimised';
+
+      const mappings = isGCP ? [
+        { src: 'Amazon EC2 (94 instances)', tgt: isOpt ? 'GCE Tau T2A / N2D + CUD' : 'Compute Engine N2 Standard', compat: 'High', effort: 'Low', note: isOpt ? 'ARM64 Tau T2A lowers compute cost by 22% vs x86.' : 'Direct vCPU/RAM mapping.' },
+        { src: 'Amazon EKS (46 nodes)', tgt: isOpt ? 'GKE Autopilot + Spot' : 'GKE Standard Node Pools', compat: 'High', effort: 'Medium', note: 'Helm charts portable; migrate AWS Load Balancer Controller to GKE Gateway API.' },
+        { src: 'Aurora PostgreSQL (Multi-AZ)', tgt: isOpt ? 'AlloyDB for PostgreSQL' : 'Cloud SQL for PostgreSQL HA', compat: 'Medium', effort: 'High', note: 'Schema compatible; DMS continuous replication required for cutover.' },
+        { src: 'Amazon S3 (188 TB)', tgt: 'Cloud Storage (Autoclass)', compat: 'High', effort: 'Low', note: 'Storage Transfer Service supports incremental sync; account for AWS egress fees.' },
+        { src: 'VPC NAT Gateway', tgt: 'Cloud NAT + Private Google Access', compat: 'High', effort: 'Low', note: 'Private Google Access eliminates GCS egress charges natively.' }
+      ] : [
+        { src: 'Amazon EC2 (94 instances)', tgt: isOpt ? 'Azure Dpsv5 (ARM64) + Savings Plan' : 'Azure Dsv5 Standard', compat: 'High', effort: 'Low', note: 'Direct VM family parity.' },
+        { src: 'Amazon EKS (46 nodes)', tgt: 'Azure Kubernetes Service (AKS)', compat: 'High', effort: 'Medium', note: 'Free control plane on standard tier; map IAM IRSA to Workload Identity.' },
+        { src: 'Aurora PostgreSQL (Multi-AZ)', tgt: 'Azure DB for PostgreSQL Flexible', compat: 'Medium', effort: 'High', note: 'Zone-redundant HA supported; validate IOPS limits.' },
+        { src: 'Amazon S3 (188 TB)', tgt: 'Azure Blob Storage (Hot/Cool)', compat: 'High', effort: 'Medium', note: 'Requires SDK refactor from S3 API to Azure Blob SDK.' },
+        { src: 'VPC NAT Gateway', tgt: 'Azure NAT Gateway + Service Endpoints', compat: 'High', effort: 'Low', note: 'Service Endpoints bypass NAT for Blob traffic.' }
+      ];
+
+      const currentAws = 84210;
+      const likeForLike = isGCP ? 81400 : 86150;
+      const cloudNativeOpt = isGCP ? 65800 : 69400;
+      const activeTargetCost = isOpt ? cloudNativeOpt : likeForLike;
+      const delta = activeTargetCost - currentAws;
+
+      root.innerHTML = `
+        <!-- Planning-Only Banner -->
+        <div class="p-2.5 rounded-[4px] bg-accentBlue/10 border border-accentBlue/30 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+          <div class="flex items-center gap-2 text-accentBlue font-medium">
+            <i data-lucide="compass" class="w-4 h-4"></i>
+            <span>PLANNING &amp; ARCHITECTURE ANALYSIS ONLY — Read-only modelling. Zero infrastructure provisioning or migration execution.</span>
+          </div>
+          <span class="font-mono text-[11px] text-textsec">Pricing Basis: Public List + 1yr Commit (Demo)</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="wb-panel p-3 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 text-[12px] font-mono">
+            <div>
+              <span class="text-textmut mr-1.5">SOURCE:</span>
+              <span class="px-2 py-1 rounded-[4px] bg-base border border-borderline text-accentAmber">AWS · prod-core-01</span>
+            </div>
+            <i data-lucide="arrow-right" class="w-4 h-4 text-textmut"></i>
+            <div>
+              <span class="text-textmut mr-1.5">TARGET:</span>
+              <select id="mig-target-sel" class="bg-base border border-borderline rounded-[4px] px-2.5 py-1 text-accentCyan focus:outline-none">
+                <option value="GCP" ${state.migTarget === 'GCP' ? 'selected' : ''}>Google Cloud (GCP)</option>
+                <option value="Azure" ${state.migTarget === 'Azure' ? 'selected' : ''}>Microsoft Azure</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="inline-flex rounded-[4px] border border-borderline bg-base p-0.5 text-[11.5px] font-mono">
+            <button onclick="setMigMode('like')" class="px-3 py-1 rounded-[3px] ${!isOpt ? 'bg-elevated text-accentCyan' : 'text-textsec hover:text-textpri'}">Like-for-Like</button>
+            <button onclick="setMigMode('optimised')" class="px-3 py-1 rounded-[3px] ${isOpt ? 'bg-elevated text-accentCyan' : 'text-textsec hover:text-textpri'}">Cloud-Native Optimised</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Cost Comparison Chart -->
+          <div class="xl:col-span-5 wb-panel p-3.5 flex flex-col justify-between">
+            <div>
+              <h2 class="text-[13px] font-semibold text-textpri">Estimated Monthly Run-Rate Comparison</h2>
+              <div class="text-[11px] font-mono text-textsec mb-3">Excludes one-time AWS data egress (~$16,900 for 188 TB)</div>
+              <div class="h-52 relative"><canvas id="mig-cost-chart"></canvas></div>
+            </div>
+            <div class="mt-3 pt-3 border-t border-borderline flex items-center justify-between font-mono text-[12px]">
+              <span class="text-textsec">Selected Mode Delta vs AWS:</span>
+              <span class="text-[15px] font-semibold ${delta < 0 ? 'text-accentGreen' : 'text-accentAmber'}">${delta < 0 ? '' : '+'}${fmtUSD(delta)}/mo</span>
+            </div>
+          </div>
+
+          <!-- Service Mapping Table -->
+          <div class="xl:col-span-7 wb-panel overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-borderline text-[13px] font-semibold text-textpri">Source-to-Target Service Mapping (${state.migTarget} · ${isOpt ? 'Optimised' : 'Like-for-Like'})</div>
+            <div class="overflow-x-auto">
+              <table class="w-full wb-table text-left">
+                <thead>
+                  <tr><th>AWS Source</th><th>${state.migTarget} Target</th><th>Compat.</th><th>Effort</th><th>Engineering Notes</th></tr>
+                </thead>
+                <tbody>
+                  ${mappings.map(m => `
+                    <tr>
+                      <td class="font-mono text-[11.5px] text-textpri">${m.src}</td>
+                      <td class="font-mono text-[11.5px] text-accentCyan">${m.tgt}</td>
+                      <td><span class="px-1.5 py-0.5 text-[10px] font-mono rounded-[3px] ${m.compat === 'High' ? 'bg-accentGreen/15 text-accentGreen' : 'bg-accentAmber/15 text-accentAmber'}">${m.compat}</span></td>
+                      <td class="font-mono text-[11px] text-textsec">${m.effort}</td>
+                      <td class="text-textsec text-[11.5px]">${m.note}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Risks & Trade-offs -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-[12px]">
+          <div class="wb-panel p-3.5">
+            <div class="text-[11px] font-mono uppercase text-accentRed mb-1.5">One-Time Egress &amp; Cutover Risk</div>
+            <p class="text-textsec leading-relaxed">Transferring 188 TB out of AWS S3 incurs ~$16,920 in Internet egress charges unless routed via AWS Direct Connect / Partner Interconnect. Payback period on optimised target is ~1.1 months.</p>
+          </div>
+          <div class="wb-panel p-3.5">
+            <div class="text-[11px] font-mono uppercase text-accentAmber mb-1.5">IAM &amp; Control-Plane Lock-In</div>
+            <p class="text-textsec leading-relaxed">AWS IAM IRSA policies, KMS key hierarchies, and Aurora-specific parameter groups require IaC translation (Terraform provider rewrite) and security review.</p>
+          </div>
+          <div class="wb-panel p-3.5">
+            <div class="text-[11px] font-mono uppercase text-accentCyan mb-1.5">Performance &amp; Latency</div>
+            <p class="text-textsec leading-relaxed">Validate cross-region latency between existing customer edge POPs and ${state.migTarget} us-east4 / eastus2 before committing database primary placement.</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('mig-target-sel').addEventListener('change', e => { state.migTarget = e.target.value; renderCurrentView(); });
+
+      renderChart('mig-cost-chart', {
+        type: 'bar',
+        data: {
+          labels: ['Current AWS', `${state.migTarget} Like-for-Like`, `${state.migTarget} Optimised`],
+          datasets: [{
+            label: 'Est. Monthly Cost ($)',
+            data: [currentAws, likeForLike, cloudNativeOpt],
+            backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'],
+            borderRadius: 2,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { backgroundColor: '#11161f', borderColor: '#232c3d', borderWidth: 1, bodyFont: CHART_FONT, callbacks: { label: c => fmtUSD(c.parsed.y) + '/mo' } } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: CHART_TICK, font: CHART_FONT } },
+            y: { grid: { color: CHART_GRID }, ticks: { color: CHART_TICK, font: CHART_FONT, callback: v => '$' + (v/1000).toFixed(0) + 'k' } }
+          }
+        }
+      });
+    }
+
+    function setMigMode(m) { state.migMode = m; renderCurrentView(); }
+
+    // =========================================================================
+    // VIEW 9: REPORTS & LOCAL EXPORT (CSV / JSON)
+    // =========================================================================
+    function renderReports(root) {
+      const acc = getAcc();
+      const cats = [
+        { id: 'cost', label: 'Cloud Cost Breakdown Report', desc: 'Service-wise MTD expenditure, MoM delta, and regional shares.' },
+        { id: 'inventory', label: 'Resource Inventory Snapshot', desc: 'Discovered compute, database, and storage assets with tags & states.' },
+        { id: 'optimisation', label: 'Optimisation Findings Ledger', desc: 'Prioritised savings opportunities, risk, confidence, and evidence.' },
+        { id: 'health', label: 'Infrastructure Health & Coverage', desc: 'Telemetry coverage audit, agent gaps, and multi-AZ readiness.' },
+        { id: 'historical', label: 'Historical 30d Spend Comparison', desc: 'Daily actual vs baseline spend series for FinOps variance review.' }
+      ];
+
+      let headers = [];
+      let rows = [];
+      if (state.reportType === 'cost') {
+        headers = ['Service', 'MTD USD', 'Prev USD', 'Delta %', 'Share %', 'Resources'];
+        rows = acc.services.map(s => [s.name, s.mtd, s.prev, s.delta + '%', s.share + '%', s.resources]);
+      } else if (state.reportType === 'inventory') {
+        headers = ['Resource ID', 'Name', 'Service', 'Region', 'State', 'Config', '30d Cost USD'];
+        rows = acc.resources.map(r => [r.id, r.name, r.service, r.region, r.state, r.config, r.cost]);
+      } else if (state.reportType === 'optimisation') {
+        headers = ['Category', 'Finding', 'Resource', 'Est Savings/mo', 'Risk', 'Confidence'];
+        rows = acc.opportunities.map(o => [o.category, o.title, o.resource, o.savings, o.risk, o.confidence]);
+      } else if (state.reportType === 'health') {
+        headers = ['Collector / Domain', 'Coverage %', 'Status', 'Notes'];
+        rows = [
+          ['Billing / Cost Explorer', '100%', 'Verified', 'Daily CUR / Billing export active'],
+          ['Resource Describe APIs', '100%', 'Verified', `${acc.resourceCount} resources inventoried`],
+          ['Hypervisor CPU & Net', '98%', 'Verified', '5-minute granularity'],
+          ['OS Memory Agent', acc.coveragePct + '%', 'Partial', 'Missing on 14% of EC2 nodes']
+        ];
+      } else {
+        headers = ['Date', 'Actual Daily USD', 'Baseline USD', 'Variance USD'];
+        rows = acc.dailyTrend.labels.slice(-10).map((d, i) => {
+          const idx = acc.dailyTrend.labels.length - 10 + i;
+          const a = acc.dailyTrend.actual[idx];
+          const b = acc.dailyTrend.baseline[idx];
+          return [d, a, b, a - b];
+        });
+      }
+
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Engineering &amp; FinOps Reports</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Preview structured datasets and export locally in CSV or JSON format (Demo Data).</p>
+          </div>
+          <div class="flex items-center gap-2 font-mono text-[11.5px]">
+            <button onclick="exportReport('csv')" class="px-3 py-1.5 rounded-[4px] bg-accentCyan/15 hover:bg-accentCyan/25 text-accentCyan border border-accentCyan/40 flex items-center gap-1.5">
+              <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Export CSV
+            </button>
+            <button onclick="exportReport('json')" class="px-3 py-1.5 rounded-[4px] bg-panel hover:bg-elevated text-textpri border border-borderline flex items-center gap-1.5">
+              <i data-lucide="braces" class="w-3.5 h-3.5"></i> Export JSON
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <div class="xl:col-span-4 wb-panel divide-y divide-[#1b2332]">
+            ${cats.map(c => `
+              <button onclick="selectReport('${c.id}')" class="w-full text-left p-3.5 transition-colors ${state.reportType === c.id ? 'bg-elevated border-l-2 border-accentCyan' : 'hover:bg-elevated/60'}">
+                <div class="text-[13px] font-medium ${state.reportType === c.id ? 'text-accentCyan' : 'text-textpri'}">${c.label}</div>
+                <div class="text-[11.5px] text-textsec mt-0.5">${c.desc}</div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="xl:col-span-8 wb-panel overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-borderline bg-[#0e131b] flex items-center justify-between">
+              <span class="text-[13px] font-semibold text-textpri">Report Preview · ${acc.name} (DEMO DATA)</span>
+              <span class="font-mono text-[11px] text-textmut">${rows.length} rows</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full wb-table text-left">
+                <thead>
+                  <tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>
+                </thead>
+                <tbody>
+                  ${rows.map(r => `<tr>${r.map((cell, ci) => `<td class="${ci > 0 ? 'font-mono' : 'font-medium text-textpri'} text-textsec">${cell}</td>`).join('')}</tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Store current report dataset for download
+      window._activeReportExport = { headers, rows, filename: `cloudintel-${acc.id}-${state.reportType}-demo` };
+    }
+
+    function selectReport(id) { state.reportType = id; renderCurrentView(); }
+
+    function exportReport(fmt) {
+      const data = window._activeReportExport;
+      if (!data) return;
+      let content = '';
+      let mime = '';
+      if (fmt === 'csv') {
+        const escape = (v) => `"${String(v).replace(/"/g, '""')}"`;
+        content = [data.headers.map(escape).join(','), ...data.rows.map(r => r.map(escape).join(','))].join('\n');
+        mime = 'text/csv;charset=utf-8;';
+      } else {
+        const objs = data.rows.map(r => Object.fromEntries(data.headers.map((h, i) => [h, r[i]])));
+        content = JSON.stringify({ metadata: { demoData: true, readOnly: true, exportedAt: new Date().toISOString() }, records: objs }, null, 2);
+        mime = 'application/json;charset=utf-8;';
+      }
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${data.filename}.${fmt}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${data.filename}.${fmt}`);
+    }
+
+    // =========================================================================
+    // VIEW 10: ACCOUNTS & SCANS (CONNECTIONS, COVERAGE & PERMISSIONS AUDIT)
+    // =========================================================================
+    function renderAccounts(root) {
+      root.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-borderline">
+          <div>
+            <h1 class="text-[16px] font-semibold text-textpri">Cloud Accounts, Scans &amp; Permissions Audit</h1>
+            <p class="text-[12px] text-textsec mt-0.5">Read-only collector status, scan execution history, and transparent disclosure of missing IAM scopes.</p>
+          </div>
+          <span class="font-mono text-[11px] text-accentGreen flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Strictly Read-Only Collectors Enforced
+          </span>
+        </div>
+
+        <!-- Connected Cloud Accounts -->
+        <div class="wb-panel overflow-hidden">
+          <div class="px-3.5 py-2.5 border-b border-borderline text-[13px] font-semibold text-textpri">Cloud Account Connections</div>
+          <div class="overflow-x-auto">
+            <table class="w-full wb-table text-left">
+              <thead>
+                <tr><th>Provider</th><th>Account / Project</th><th>Auth Method</th><th>Status</th><th>Last Scan</th><th class="text-right">Resources</th><th class="text-right">Coverage</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-mono text-accentAmber font-semibold">AWS</td>
+                  <td class="font-medium text-textpri">prod-core-01 <span class="font-mono text-textmut text-[11px]">(4819-2201-9044)</span></td>
+                  <td class="font-mono text-[11.5px] text-textsec">Read-Only IAM Role + STS Session</td>
+                  <td><span class="px-1.5 py-0.5 text-[10.5px] font-mono rounded-[3px] bg-accentGreen/15 text-accentGreen">Connected</span></td>
+                  <td class="font-mono text-textsec">12m ago</td>
+                  <td class="font-mono text-right text-textpri">418</td>
+                  <td class="font-mono text-right text-accentCyan">86%</td>
+                </tr>
+                <tr>
+                  <td class="font-mono text-accentAmber font-semibold">AWS</td>
+                  <td class="font-medium text-textpri">staging-ml-02 <span class="font-mono text-textmut text-[11px]">(4819-8840-1120)</span></td>
+                  <td class="font-mono text-[11.5px] text-textsec">Read-Only IAM Role + STS Session</td>
+                  <td><span class="px-1.5 py-0.5 text-[10.5px] font-mono rounded-[3px] bg-accentGreen/15 text-accentGreen">Connected</span></td>
+                  <td class="font-mono text-textsec">19m ago</td>
+                  <td class="font-mono text-right text-textpri">142</td>
+                  <td class="font-mono text-right text-accentAmber">79%</td>
+                </tr>
+                <tr>
+                  <td class="font-mono text-accentBlue font-semibold">GCP</td>
+                  <td class="font-medium text-textpri">gcp-data-platform <span class="font-mono text-textmut text-[11px]">(prj-904)</span></td>
+                  <td class="font-mono text-[11.5px] text-textsec">Read-Only Service Account (Viewer)</td>
+                  <td><span class="px-1.5 py-0.5 text-[10.5px] font-mono rounded-[3px] bg-accentGreen/15 text-accentGreen">Connected</span></td>
+                  <td class="font-mono text-textsec">8m ago</td>
+                  <td class="font-mono text-right text-textpri">214</td>
+                  <td class="font-mono text-right text-accentGreen">92%</td>
+                </tr>
+                <tr class="opacity-70">
+                  <td class="font-mono text-textsec font-semibold">Azure</td>
+                  <td class="font-medium text-textsec">azure-enterprise-sub (Planned)</td>
+                  <td class="font-mono text-[11.5px] text-textmut">Entra ID Reader Role (Roadmap)</td>
+                  <td><span class="px-1.5 py-0.5 text-[10.5px] font-mono rounded-[3px] bg-elevated text-textmut border border-borderline">Planned / Future</span></td>
+                  <td class="font-mono text-textmut">—</td>
+                  <td class="font-mono text-right text-textmut">—</td>
+                  <td class="font-mono text-right text-textmut">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+          <!-- Scan History -->
+          <div class="xl:col-span-6 wb-panel overflow-hidden">
+            <div class="px-3.5 py-2.5 border-b border-borderline text-[13px] font-semibold text-textpri">Recent Scan History</div>
+            <table class="w-full wb-table text-left">
+              <thead>
+                <tr><th>Scan ID</th><th>Account</th><th>Collectors</th><th>Duration</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="font-mono text-[11.5px] text-accentCyan">scn-94821</td>
+                  <td class="font-mono text-textpri">prod-core-01</td>
+                  <td class="text-textsec">Cost, EC2, RDS, EKS, CW</td>
+                  <td class="font-mono text-textsec">42s</td>
+                  <td><span class="text-accentGreen font-mono text-[11px]">Completed</span></td>
+                </tr>
+                <tr>
+                  <td class="font-mono text-[11.5px] text-accentCyan">scn-94820</td>
+                  <td class="font-mono text-textpri">gcp-data-platform</td>
+                  <td class="text-textsec">BQ, GKE, GCS, Billing</td>
+                  <td class="font-mono text-textsec">31s</td>
+                  <td><span class="text-accentGreen font-mono text-[11px]">Completed</span></td>
+                </tr>
+                <tr>
+                  <td class="font-mono text-[11.5px] text-accentCyan">scn-94819</td>
+                  <td class="font-mono text-textpri">staging-ml-02</td>
+                  <td class="text-textsec">Cost, EC2, SageMaker</td>
+                  <td class="font-mono text-textsec">28s</td>
+                  <td><span class="text-accentAmber font-mono text-[11px]">Partial (CW Agent)</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Permissions & Missing Data Audit -->
+          <div class="xl:col-span-6 wb-panel p-3.5 space-y-3">
+            <div class="text-[13px] font-semibold text-textpri">Data Collection Coverage &amp; Missing Permissions</div>
+            <div class="space-y-2 text-[12px]">
+              <div class="p-2.5 bg-base border border-accentGreen/30 rounded-[4px]">
+                <div class="font-mono text-[11px] text-accentGreen font-semibold">VERIFIED COLLECTORS (ACTIVE)</div>
+                <p class="text-textsec mt-0.5 font-mono text-[11.5px]">ce:GetCostAndUsage · ec2:Describe* · rds:Describe* · eks:List* · s3:ListAllMyBuckets · cloudwatch:GetMetricData</p>
+              </div>
+              <div class="p-2.5 bg-base border border-accentAmber/30 rounded-[4px]">
+                <div class="font-mono text-[11px] text-accentAmber font-semibold">UNAVAILABLE DATA · ACTION REQUIRED FOR FULL COVERAGE</div>
+                <ul class="list-disc pl-4 mt-1 space-y-1 text-textsec text-[11.5px]">
+                  <li><strong>Memory &amp; Disk Utilisation (14% nodes):</strong> CloudWatch Agent not installed on <code>prod-api-03</code> and legacy worker AMI.</li>
+                  <li><strong>AWS Compute Optimizer:</strong> Account opt-in pending (<code>compute-optimizer:GetEnrollmentStatus</code> returned Inactive).</li>
+                  <li><strong>Kubernetes Pod-Level Attribution:</strong> OpenCost / Prometheus scraper not yet connected to EKS clusters.</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 5. GLOBAL EVENT LISTENERS & BOOTSTRAP
+    // =========================================================================
+    document.getElementById('account-selector').addEventListener('change', (e) => {
+      state.accountId = e.target.value;
+      state.selectedServiceId = null;
+      state.selectedOppId = null;
+      renderSidebar();
+      renderCurrentView();
+      showToast(`Switched context to ${getAcc().provider} · ${getAcc().name}`);
+    });
+
+    document.getElementById('region-selector').addEventListener('change', (e) => {
+      state.regionFilter = e.target.value;
+      renderCurrentView();
+    });
+
+    document.getElementById('notif-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleNotif();
+    });
+
+    document.addEventListener('click', (e) => {
+      const dd = document.getElementById('notif-dropdown');
+      if (!dd.contains(e.target) && e.target.id !== 'notif-btn') {
+        toggleNotif(false);
+      }
+      const gsr = document.getElementById('global-search-results');
+      if (!gsr.contains(e.target) && e.target.id !== 'global-search') {
+        gsr.classList.add('hidden');
+      }
+    });
+
+    // Global Search quick jump
+    document.getElementById('global-search').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      const box = document.getElementById('global-search-results');
+      if (!q) { box.classList.add('hidden'); return; }
+      const acc = getAcc();
+      const resMatches = acc.resources.filter(r => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q) || r.service.toLowerCase().includes(q)).slice(0, 4);
+      const svcMatches = acc.services.filter(s => s.name.toLowerCase().includes(q)).slice(0, 3);
+
+      if (!resMatches.length && !svcMatches.length) {
+        box.innerHTML = `<div class="p-3 text-[11.5px] font-mono text-textmut">No matches in ${acc.name}</div>`;
+      } else {
+        box.innerHTML = `
+          ${svcMatches.map(s => `<div onclick="navigateTo('services', {serviceId:'${s.id}'}); document.getElementById('global-search-results').classList.add('hidden');" class="px-3 py-2 hover:bg-elevated cursor-pointer flex justify-between text-[12px] border-b border-[#1b2332]"><span class="text-textpri">${s.name}</span><span class="font-mono text-[10.5px] text-accentCyan">Service</span></div>`).join('')}
+          ${resMatches.map(r => `<div onclick="openResourceDrawer('${r.id}'); document.getElementById('global-search-results').classList.add('hidden');" class="px-3 py-2 hover:bg-elevated cursor-pointer flex justify-between text-[12px] border-b border-[#1b2332]"><div><div class="text-textpri">${r.name}</div><div class="font-mono text-[10px] text-textmut">${r.id}</div></div><span class="font-mono text-[10.5px] text-accentAmber">${r.service}</span></div>`).join('')}
+        `;
+      }
+      box.classList.remove('hidden');
+    });
+
+    // Mobile sidebar toggle
+    document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    });
+    document.getElementById('sidebar-backdrop').addEventListener('click', () => {
+      document.getElementById('sidebar').classList.add('-translate-x-full');
+      document.getElementById('sidebar-backdrop').classList.add('hidden');
+    });
+
+    // Initial render
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSidebar();
+      renderCurrentView();
+    });
+  </script>
+</body>
+</html>
