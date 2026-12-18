@@ -132,7 +132,10 @@ def test_authentication_failure_does_not_expose_token_or_secret(monkeypatch, cap
     payload = {"access_key_id": TEMP_KEY_ID, "secret_access_key": SECRET, "session_token": TOKEN}
     response = client.post("/api/cloud/aws/connect", json=payload)
     assert response.status_code == 401
-    assert response.json() == {"detail": "Unable to authenticate with AWS. Verify the credentials and region."}
+    assert response.json() == {
+        "detail": "AWS does not recognise this access key ID. Check that it was copied correctly and is still active.",
+        "code": "invalid_key",
+    }
     for forbidden in (TOKEN, SECRET, "MARKER987"):
         assert forbidden not in response.text
         assert forbidden not in caplog.text

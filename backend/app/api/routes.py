@@ -2,11 +2,19 @@ from datetime import date, timedelta
 import logging
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.services.aws_inventory import AwsCredentials, InventoryAuthError, run_inventory
+from app.services.aws_inventory import (
+    AwsCredentials,
+    InventoryAuthError,
+    auth_code_for,
+    auth_message,
+    error_code,
+    run_inventory,
+)
 from app.services.aws_inventory_models import AWSInventoryRequest, InventoryResponse
 from app.services.recommendations import generate_demo_recommendations
 
@@ -32,6 +40,9 @@ class AWSConnectionRequest(BaseModel):
     # starting with "ASIA"). Long-term IAM user keys do not use it. Never log or return it.
     session_token: str | None = None
     region: str = Field(default="ap-south-1", min_length=1)
+
+
+CONNECT_GENERIC_MESSAGE = "Unable to authenticate with AWS. Verify the credentials and region."
 
 
 def aws_session(request: AWSConnectionRequest):
@@ -75,7 +86,10 @@ def connect_aws(request: AWSConnectionRequest):
             "region": request.region,
         }
     except (ClientError, BotoCoreError) as exc:
-        raise HTTPException(status_code=401, detail="Unable to authenticate with AWS. Verify the credentials and region.") from exc
+        # Always 401, with a fixed message and a `code` (expired | invalid_key | bad_secret | auth_failed).
+        # The AWS message and the submitted values are never returned.
+        code = auth_code_for(exc)
+        return JSONResponse(status_code=401, content={"detail": auth_message(code, CONNECT_GENERIC_MESSAGE), "code": code})
 
 
 @router.post("/cloud/aws/costs")
@@ -194,8 +208,7 @@ def aws_recommendations(request: AWSConnectionRequest):
                 })
         scan_status.append({"service": "EC2 and EBS inventory", "status": "scanned"})
     except ClientError as exc:
-        code = exc.response.get("Error", {}).get("Code", "")
-        scan_status.append({"service": "EC2 and EBS inventory", "status": "permission_missing_or_unavailable", "message": code})
+        scan_status.append({"service": "EC2 and EBS inventory", "status": "permission_missing_or_unavailable", "message": error_code(exc)})
     except BotoCoreError as exc:
         raise aws_sdk_unavailable("aws/recommendations", exc) from None
 
@@ -216,7 +229,7 @@ def aws_recommendations(request: AWSConnectionRequest):
                     })
         scan_status.append({"service": "RDS inventory", "status": "scanned"})
     except ClientError as exc:
-        scan_status.append({"service": "RDS inventory", "status": "permission_missing_or_unavailable", "message": exc.response.get("Error", {}).get("Code", "")})
+        scan_status.append({"service": "RDS inventory", "status": "permission_missing_or_unavailable", "message": error_code(exc)})
     except BotoCoreError as exc:
         raise aws_sdk_unavailable("aws/recommendations", exc) from None
 
@@ -238,8 +251,9 @@ def aws_inventory(request: AWSInventoryRequest):
     credentials = AwsCredentials(request.access_key_id, request.secret_access_key, request.session_token or None)
     try:
         return run_inventory(credentials, request.regions)
-    except InventoryAuthError:
-        raise HTTPException(status_code=401, detail="Unable to authenticate with AWS. Verify the credentials.") from None
+    except InventoryAuthError as exc:
+        # Always 401. `detail` is a fixed message and `code` is expired | invalid_key | bad_secret | auth_failed.
+        return JSONResponse(status_code=401, content={"detail": exc.message, "code": exc.code})
 
 
 @router.get("/recommendations")

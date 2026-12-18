@@ -38,8 +38,8 @@ def clean_scan_env(monkeypatch):
 class Err:
     """Marks a stubbed AWS error response."""
 
-    def __init__(self, code, status=403):
-        self.code, self.status = code, status
+    def __init__(self, code, status=403, message="stub"):
+        self.code, self.status, self.message = code, status, message
 
 
 class Env:
@@ -119,7 +119,7 @@ class BlockingClient:
 def put(env, service, region, operation, response, expected=None):
     stubber = env.stub(service, region)
     if isinstance(response, Err):
-        stubber.add_client_error(operation, service_error_code=response.code, service_message="stub", http_status_code=response.status)
+        stubber.add_client_error(operation, service_error_code=response.code, service_message=response.message, http_status_code=response.status)
     else:
         stubber.add_response(operation, response, expected)
 
@@ -138,13 +138,13 @@ REGION_CALLS = [
 ]
 
 
-def stub_region(env, region, overrides=None, fail_all=None):
+def stub_region(env, region, overrides=None, fail_all=None, error_message="stub"):
     """Stub the regional collectors in call order. `overrides` maps "service.operation" to a list
     of responses (pages) or Err. `fail_all` makes every call fail with that error code."""
     overrides = overrides or {}
     for service, operation, empty in REGION_CALLS:
         if fail_all:
-            put(env, service, region, operation, Err(fail_all))
+            put(env, service, region, operation, Err(fail_all, 403, error_message))
             continue
         for response in overrides.get(f"{service}.{operation}", [empty]):
             put(env, service, region, operation, response)
@@ -529,7 +529,69 @@ def test_sts_failure_returns_401(monkeypatch):
     monkeypatch.setattr(inv, "_default_session_factory", env.factory)
     response = client.post("/api/cloud/aws/inventory", json={"access_key_id": KEY_ID, "secret_access_key": SECRET, "session_token": TOKEN})
     assert response.status_code == 401
-    assert response.json() == {"detail": "Unable to authenticate with AWS. Verify the credentials."}
+    assert response.json() == {"detail": inv.AUTH_MESSAGES["invalid_key"], "code": "invalid_key"}
+
+
+# ---------------------------------------------------------------------------
+# Credential check: fixed message and code per AWS error code
+# ---------------------------------------------------------------------------
+
+EXPIRED = "These temporary credentials have expired. Get a fresh access key, secret and session token and try again."
+INVALID_KEY = "AWS does not recognise this access key ID. Check that it was copied correctly and is still active."
+BAD_SECRET = "The secret access key does not match the access key ID."
+GENERIC = "Unable to authenticate with AWS. Verify the credentials."
+RAW_MARKER = "RAWAWSMESSAGE-MARKER-4711"
+
+
+@pytest.mark.parametrize("aws_code, code, message", [
+    ("ExpiredToken", "expired", EXPIRED),
+    ("ExpiredTokenException", "expired", EXPIRED),
+    ("RequestExpired", "expired", EXPIRED),
+    ("InvalidClientTokenId", "invalid_key", INVALID_KEY),
+    ("SignatureDoesNotMatch", "bad_secret", BAD_SECRET),
+    ("AccessDenied", "auth_failed", GENERIC),
+    ("Throttling", "auth_failed", GENERIC),
+    ("SomethingElseEntirely", "auth_failed", GENERIC),
+])
+def test_credential_error_codes_map_to_fixed_messages(monkeypatch, caplog, aws_code, code, message):
+    caplog.set_level(logging.DEBUG)
+    env = Env()
+    # The raw AWS message carries the sentinel secret and key ID: neither may come back.
+    put(env, "sts", "us-east-1", "get_caller_identity", Err(aws_code, 403, f"{RAW_MARKER} {SECRET} {KEY_ID}"))
+    monkeypatch.setattr(inv, "_default_session_factory", env.factory)
+    response = client.post("/api/cloud/aws/inventory", json={"access_key_id": KEY_ID, "secret_access_key": SECRET, "session_token": TOKEN})
+    assert response.status_code == 401
+    assert response.json() == {"detail": message, "code": code}
+    for forbidden in (RAW_MARKER, SECRET, TOKEN, KEY_ID):
+        assert forbidden not in response.text
+        assert forbidden not in caplog.text
+    env.assert_done()
+
+
+def test_non_aws_failure_during_the_credential_check_is_auth_failed(monkeypatch):
+    from botocore.exceptions import EndpointConnectionError
+
+    class BrokenSts:
+        def get_caller_identity(self):
+            raise EndpointConnectionError(endpoint_url=f"https://{RAW_MARKER}.example.invalid/")
+
+    class Session:
+        def client(self, service, region_name=None, config=None):
+            return BrokenSts()
+
+    monkeypatch.setattr(inv, "_default_session_factory", lambda creds: Session())
+    response = client.post("/api/cloud/aws/inventory", json={"access_key_id": KEY_ID, "secret_access_key": SECRET})
+    assert response.status_code == 401
+    assert response.json() == {"detail": GENERIC, "code": "auth_failed"}
+    assert RAW_MARKER not in response.text
+
+
+def test_auth_error_object_never_exposes_the_aws_message():
+    error = InventoryAuthError("bad_secret")
+    assert (error.code, error.message, str(error)) == ("bad_secret", BAD_SECRET, "bad_secret")
+    assert InventoryAuthError("not-a-real-code").code == "auth_failed"
+    assert InventoryAuthError().message == GENERIC
+    assert set(inv.AUTH_MESSAGES) == {"expired", "invalid_key", "bad_secret", "auth_failed"}
 
 
 def test_region_discovery_failure_does_not_fail_the_request():
@@ -594,6 +656,28 @@ def test_cost_pages_are_merged_and_regions_are_mapped():
     stubber.assert_no_pending_responses()
 
 
+def test_daily_entries_outside_the_period_are_dropped():
+    env = Env()
+    ce, stubber = cost_client(env)
+    period = {"Start": "2024-05-01", "End": "2024-05-16"}
+    stubber.add_response("get_cost_and_usage", cost_response([group("Amazon EC2", "us-east-1", 3)]), None)
+
+    def day(date_, amount):
+        return {"TimePeriod": {"Start": date_, "End": date_}, "Total": {"UnblendedCost": {"Amount": str(amount), "Unit": "USD"}}, "Groups": [], "Estimated": False}
+
+    # Cost Explorer should only return days inside the requested period. Whatever comes back, only
+    # period_start <= date < period_end is kept (the end date itself is excluded).
+    stubber.add_response("get_cost_and_usage", {"ResultsByTime": [
+        day("2024-04-30", 9), day("2024-05-01", 1), day("2024-05-15", 2), day("2024-05-16", 8), day("2024-06-01", 7),
+    ]}, None)
+    ctx = inv._Context(deadline=time.monotonic() + 30, clock=time.monotonic)
+    cost = inv._collect_cost(ctx, ce, date(2024, 5, 15))
+    assert [(item.date, item.amount) for item in cost.daily] == [("2024-05-01", 1.0), ("2024-05-15", 2.0)]
+    assert all(period["Start"] <= item.date < period["End"] for item in cost.daily)
+    assert cost.total == 3.0  # the daily filter does not touch the monthly total
+    stubber.assert_no_pending_responses()
+
+
 def test_cost_on_the_first_of_the_month_uses_the_previous_month():
     assert inv._cost_period(date(2025, 3, 1))[:2] == (date(2025, 2, 1), date(2025, 3, 1))
     assert inv._cost_period(date(2025, 1, 1))[:2] == (date(2024, 12, 1), date(2025, 1, 1))
@@ -636,6 +720,40 @@ def test_secret_and_token_never_appear_in_the_response_or_logs(monkeypatch, capl
     for record in caplog.records:
         assert record.exc_info is None
     assert SECRET not in repr(CREDS) and TOKEN not in repr(CREDS) and KEY_ID not in repr(CREDS)
+
+
+def test_no_raw_aws_message_reaches_the_response(monkeypatch, caplog):
+    """Every AWS error in this scan carries a sentinel message. None of it may come back: scan_status
+    holds only error codes, `reason` and our own fixed text."""
+    caplog.set_level(logging.DEBUG)
+    env = Env()
+    put(env, "sts", "us-east-1", "get_caller_identity", {"UserId": "x", "Account": ACCOUNT, "Arn": f"arn:aws:iam::{ACCOUNT}:user/dummy"})
+    put(env, "ec2", "us-east-1", "describe_regions", {"Regions": [{"RegionName": "us-east-1"}, {"RegionName": "eu-west-1"}]})
+    put(env, "s3", "us-east-1", "list_buckets", {"Buckets": [{"Name": "b1", "CreationDate": WHEN}]})
+    put(env, "s3", "us-east-1", "get_bucket_location", Err("AccessDenied", 403, RAW_MARKER))
+    put(env, "ce", "us-east-1", "get_cost_and_usage", Err("AccessDeniedException", 403, RAW_MARKER))
+    stub_region(env, "us-east-1", {
+        "lambda.list_functions": [Err("AccessDeniedException", 403, RAW_MARKER)],
+        "ec2.describe_volumes": [Err("UnauthorizedOperation", 403, RAW_MARKER)],
+        "eks.list_clusters": [{"clusters": ["c1"]}],
+    })
+    put(env, "eks", "us-east-1", "describe_cluster", Err("AccessDeniedException", 403, RAW_MARKER))
+    stub_region(env, "eu-west-1", fail_all="OptInRequired", error_message=RAW_MARKER)
+    monkeypatch.setattr(inv, "_default_session_factory", env.factory)
+
+    response = client.post("/api/cloud/aws/inventory", json={"access_key_id": KEY_ID, "secret_access_key": SECRET, "session_token": TOKEN})
+    assert response.status_code == 200
+    for forbidden in (RAW_MARKER, SECRET, TOKEN, KEY_ID):
+        assert forbidden not in response.text
+        assert forbidden not in caplog.text
+    statuses = response.json()["scan_status"]
+    assert any(item["status"] != "scanned" for item in statuses)
+    allowed_reasons = {None, "not enabled", "EC2 instances unavailable"}
+    for item in statuses:
+        assert set(item) == {"region", "service", "status", "error_code", "reason"}  # no free-text field exists
+        assert item["reason"] in allowed_reasons
+        assert item["error_code"] is None or item["error_code"] in {"AccessDenied", "AccessDeniedException", "UnauthorizedOperation", "OptInRequired"}
+    env.assert_done()
 
 
 def test_sts_failure_logs_no_secrets(monkeypatch, caplog):

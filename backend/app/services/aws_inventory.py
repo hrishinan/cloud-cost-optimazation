@@ -71,8 +71,50 @@ MAX_TAGS = 20
 MAX_TAG_VALUE_LENGTH = 256
 
 
+# Fixed, safe messages for a failed credential check, keyed by the `code` returned to the caller.
+# The AWS error message and the submitted values are never used in them.
+AUTH_MESSAGES = {
+    "expired": "These temporary credentials have expired. Get a fresh access key, secret and session token and try again.",
+    "invalid_key": "AWS does not recognise this access key ID. Check that it was copied correctly and is still active.",
+    "bad_secret": "The secret access key does not match the access key ID.",
+    "auth_failed": "Unable to authenticate with AWS. Verify the credentials.",
+}
+
+# AWS error code -> auth code. Any other failure is "auth_failed".
+_AUTH_CODES = {
+    "ExpiredToken": "expired",
+    "ExpiredTokenException": "expired",
+    "RequestExpired": "expired",
+    "InvalidClientTokenId": "invalid_key",
+    "SignatureDoesNotMatch": "bad_secret",
+}
+
+
+def auth_code_for(exc: BaseException) -> str:
+    """expired | invalid_key | bad_secret | auth_failed for a failed credential check."""
+    if isinstance(exc, ClientError):
+        return _AUTH_CODES.get(error_code(exc), "auth_failed")
+    return "auth_failed"
+
+
+def auth_message(code: str, generic: str | None = None) -> str:
+    """The fixed message for an auth code. `generic` replaces the text for auth_failed only."""
+    if code == "auth_failed" and generic:
+        return generic
+    return AUTH_MESSAGES.get(code, AUTH_MESSAGES["auth_failed"])
+
+
 class InventoryAuthError(Exception):
-    """The credentials could not be verified (sts:GetCallerIdentity failed)."""
+    """The credentials could not be verified (sts:GetCallerIdentity failed).
+
+    `code` is one of expired | invalid_key | bad_secret | auth_failed and `message` is the matching
+    fixed text from AUTH_MESSAGES.
+    """
+
+    def __init__(self, code: str = "auth_failed"):
+        self.code = code if code in AUTH_MESSAGES else "auth_failed"
+        self.message = AUTH_MESSAGES[self.code]
+        super().__init__(self.code)  # the exception text is only the code, never AWS's message
 
 
 class _DeadlineExceeded(Exception):
@@ -693,7 +735,12 @@ def _collect_cost(ctx: _Context, ce: Any, today: date) -> CostSummary:
         total=round(sum(by_service.values()), 2),
         by_service=[AmountByService(service=key, amount=amount) for key, amount in services],
         by_region=[AmountByRegion(region=key, amount=amount) for key, amount in ranked(by_region)],
-        daily=[DailyAmount(date=key, amount=round(amount, 2)) for key, amount in sorted(daily.items()) if key],
+        # Keep only days inside the reported period, whatever Cost Explorer returned.
+        daily=[
+            DailyAmount(date=key, amount=round(amount, 2))
+            for key, amount in sorted(daily.items())
+            if key and period["Start"] <= key < period["End"]
+        ],
     )
 
 
@@ -734,8 +781,12 @@ def _caller_identity(creds: AwsCredentials, factory: SessionFactory) -> _Identit
         sts = factory(creds).client("sts", region_name="us-east-1", config=CLIENT_CONFIG)
         response = sts.get_caller_identity()
     except Exception as exc:  # any failure to verify the credentials fails the request
-        logger.warning("AWS inventory credential check failed: route=%s exception_class=%s", ROUTE, type(exc).__name__)
-        raise InventoryAuthError() from None
+        code = auth_code_for(exc)
+        logger.warning(
+            "AWS inventory credential check failed: route=%s exception_class=%s auth_code=%s",
+            ROUTE, type(exc).__name__, code,
+        )
+        raise InventoryAuthError(code) from None
     arn = response.get("Arn") or ""
     partition = arn.split(":")[1] if arn.startswith("arn:") and arn.count(":") >= 2 else "aws"
     return _Identity(account_id=str(response.get("Account", "")), partition=partition)
