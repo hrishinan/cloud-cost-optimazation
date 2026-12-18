@@ -1,126 +1,19 @@
 'use client';
 
 import { useState } from "react";
-
-type Provider = "AWS" | "GCP" | "Azure";
-type ServiceCost = { service: string; amount: number; currency: string };
-type DailyCost = { date: string; amount: number };
-type Finding = {
-  id: string; service: string; title: string; detail: string;
-  action: string; risk: string; estimated_monthly_saving: number | null;
-};
-type CostData = {
-  period: { start: string; end_exclusive: string };
-  total: number; currency: string; services: ServiceCost[];
-  daily: DailyCost[]; source: string; note: string;
-};
-type ScanData = { findings: Finding[]; scan_status: { service: string; status: string; message?: string; zones?: number }[]; supported_checks: string[]; note: string };
-
-const API = `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api`;
+import { isAvailable, PROVIDERS } from "../lib/providers";
+import { money } from "../lib/format";
+import { useWorkbench } from "../state/WorkbenchContext";
 
 export default function Home() {
-  const [provider, setProvider] = useState<Provider | null>(null);
   const [step, setStep] = useState(0);
-  const [accessKeyId, setAccessKeyId] = useState("");
-  const [secretAccessKey, setSecretAccessKey] = useState("");
-  const [region, setRegion] = useState("ap-south-1");
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState("");
-  const [accountId, setAccountId] = useState("");
-  const [costs, setCosts] = useState<CostData | null>(null);
-  const [scan, setScan] = useState<ScanData | null>(null);
-  const [costError, setCostError] = useState("");
-  const [gcpProjectId, setGcpProjectId] = useState("");
-  const [gcpBillingTable, setGcpBillingTable] = useState("");
-  const [gcpServiceAccountKey, setGcpServiceAccountKey] = useState("");
-
-  async function connectAWS() {
-    setLoading(true);
-    setMessage("");
-    setCostError("");
-    setCosts(null);
-    setScan(null);
-    setAccountId("");
-    try {
-      const credentials = { access_key_id: accessKeyId, secret_access_key: secretAccessKey, region };
-      const connectResponse = await fetch(`${API}/cloud/aws/connect`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials),
-      });
-      const connectData = await connectResponse.json();
-      if (!connectResponse.ok) throw new Error(connectData.detail || "AWS connection failed");
-      setAccountId(connectData.account_id);
-      setMessage(`Connected successfully. AWS Account: ${connectData.account_id}`);
-
-      const [costResponse, scanResponse] = await Promise.all([
-        fetch(`${API}/cloud/aws/costs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials) }),
-        fetch(`${API}/cloud/aws/recommendations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(credentials) }),
-      ]);
-      const costData = await costResponse.json();
-      const scanData = await scanResponse.json();
-      if (costResponse.ok) setCosts(costData as CostData);
-      else setCostError(costData.detail || "Could not load AWS billing data.");
-      if (scanResponse.ok) setScan(scanData as ScanData);
-      else setCostError((old) => [old, scanData.detail || "Could not scan AWS resources."].filter(Boolean).join(" "));
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "AWS connection failed");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function connectGCP() {
-    setLoading(true);
-    setMessage("");
-    setCostError("");
-    setCosts(null);
-    setScan(null);
-    try {
-      let serviceAccountKey: Record<string, unknown> | null = null;
-      const rawKey = gcpServiceAccountKey.trim();
-      if (rawKey) {
-        try {
-          const parsed: unknown = JSON.parse(rawKey);
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) ||
-              (parsed as Record<string, unknown>).type !== "service_account") {
-            throw new Error("Expected a Google Cloud service-account JSON object.");
-          }
-          serviceAccountKey = parsed as Record<string, unknown>;
-        } catch {
-          throw new Error("Invalid Service Account JSON. Paste the complete, unmodified JSON key file, including its braces and quoted property names.");
-        }
-      }
-      const payload = { project_id: gcpProjectId.trim(), billing_export_table: gcpBillingTable.trim() || null, service_account_key: serviceAccountKey };
-      const connectResponse = await fetch(`${API}/cloud/gcp/connect`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
-      });
-      const connectData = await connectResponse.json();
-      if (!connectResponse.ok) throw new Error(connectData.detail || "GCP connection failed");
-      setMessage(`Connected successfully. GCP Project: ${connectData.project_id}`);
-      const [costResponse, scanResponse] = await Promise.all([
-        fetch(`${API}/cloud/gcp/costs`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
-        fetch(`${API}/cloud/gcp/recommendations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
-      ]);
-      const costData = await costResponse.json();
-      const scanData = await scanResponse.json();
-      if (costResponse.ok) setCosts(costData as CostData);
-      else setCostError(costData.detail || "Could not load GCP billing data.");
-      if (scanResponse.ok) setScan(scanData as ScanData);
-      else setCostError((old) => [old, scanData.detail || "Could not scan GCP resources."].filter(Boolean).join(" "));
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "GCP connection failed");
-    } finally {
-      setGcpServiceAccountKey("");
-      setLoading(false);
-    }
-  }
-
-  function money(amount: number, currency: string) {
-    try {
-      return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(amount);
-    } catch {
-      return `${amount.toFixed(2)} ${currency}`;
-    }
-  }
+  const {
+    provider, loading,
+    accessKeyId, setAccessKeyId, secretAccessKey, setSecretAccessKey, sessionToken, setSessionToken, region, setRegion,
+    gcpProjectId, setGcpProjectId, gcpBillingTable, setGcpBillingTable, gcpServiceAccountKey, setGcpServiceAccountKey,
+    message, accountId, costs, scan, costError,
+    selectProvider, connectAWS, connectGCP,
+  } = useWorkbench();
 
   const maxServiceCost = Math.max(1, ...(costs?.services.map((item) => Math.abs(item.amount)) ?? [1]));
   const maxDailyCost = Math.max(1, ...(costs?.daily.map((item) => item.amount) ?? [1]));
@@ -151,19 +44,19 @@ export default function Home() {
             <h1>Select your cloud</h1>
             <p className="subtitle">Choose the cloud provider you want to connect.</p>
             <div className="provider-list">
-              {(["AWS", "GCP", "Azure"] as Provider[]).map((item) => (
-                <button key={item} className={provider === item ? "provider selected" : "provider"} onClick={() => setProvider(item)}>
-                  <span className="provider-logo">{item === "Azure" ? "AZ" : item}</span>
-                  <span><strong>{item === "AWS" ? "Amazon Web Services" : item === "GCP" ? "Google Cloud Platform" : "Microsoft Azure"}</strong><small>Connect and analyze your cloud costs</small></span>
-                  <span className="radio">{provider === item ? "✓" : ""}</span>
+              {PROVIDERS.map((item) => (
+                <button key={item.id} disabled={!item.available || loading} className={provider === item.id ? "provider selected" : "provider"} onClick={() => selectProvider(item.id)}>
+                  <span className="provider-logo">{item.logo}</span>
+                  <span><strong>{item.name}</strong><small>{item.available ? "Connect and analyze your cloud costs" : "Coming soon - not yet available"}</small></span>
+                  <span className="radio">{provider === item.id ? "✓" : ""}</span>
                 </button>
               ))}
             </div>
-            <button className="primary-button" disabled={!provider} onClick={() => setStep(2)}>Continue to connect</button>
+            <button className="primary-button" disabled={!isAvailable(provider)} onClick={() => { if (isAvailable(provider)) setStep(2); }}>Continue to connect</button>
           </>
         ) : (
           <>
-            <button className="back-button" onClick={() => setStep(1)}>← Back</button>
+            <button className="back-button" disabled={loading} onClick={() => setStep(1)}>← Back</button>
             <h1>Connect {provider}</h1>
             <p className="subtitle">Connect your account to review actual spend and supported resource checks.</p>
             {provider === "AWS" && (
@@ -171,8 +64,12 @@ export default function Home() {
                 <div className="form">
                   <label>Access Key ID<input autoComplete="off" value={accessKeyId} onChange={(e) => setAccessKeyId(e.target.value)} placeholder="Enter AWS Access Key ID" /></label>
                   <label>Secret Access Key<input type="password" autoComplete="new-password" value={secretAccessKey} onChange={(e) => setSecretAccessKey(e.target.value)} placeholder="Enter AWS Secret Access Key" /></label>
+                  <label>Session Token<input type="password" autoComplete="off" value={sessionToken} onChange={(e) => setSessionToken(e.target.value)} placeholder="Optional. Required for temporary credentials" /></label>
                   <label>AWS Region<input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="ap-south-1" /></label>
                 </div>
+                {accessKeyId.trim().startsWith("ASIA") && !sessionToken.trim() && (
+                  <p className="security-note" role="status">This Access Key ID starts with ASIA, which means temporary credentials. AWS also requires the matching Session Token for these keys. Paste it into the Session Token field.</p>
+                )}
                 <button className="primary-button" disabled={loading || !accessKeyId || !secretAccessKey || !region} onClick={connectAWS}>{loading ? "Exploring AWS account..." : "Connect and analyze AWS"}</button>
                 {message && <p className="connection-message">{message}</p>}
                 {costError && <p className="connection-message error-message">{costError}</p>}
@@ -264,7 +161,6 @@ export default function Home() {
                 <p className="security-note">{scan.note}</p>
               </section>}
             </>}
-            {provider === "Azure" && <><div className="form"><label>Tenant ID<input placeholder="Enter Tenant ID" /></label><label>Client ID<input placeholder="Enter Client ID" /></label><label>Client Secret<input type="password" placeholder="Enter Client Secret" /></label><label>Subscription ID<input placeholder="Enter Subscription ID" /></label></div><button className="primary-button" disabled>Connect Azure (coming soon)</button></>}
             <p className="security-note">Credentials are used for these requests and are not persisted by this API. Never commit cloud credentials to Git. Use a dedicated read-only IAM role/identity for account analysis.</p>
           </>
         )}

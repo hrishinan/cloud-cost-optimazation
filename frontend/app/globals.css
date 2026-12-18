@@ -23,6 +23,9 @@ h3 { font-size: 17px; margin: 24px 0 12px; }
 .primary-button { width: 100%; margin-top: 26px; border: 0; border-radius: 10px; padding: 14px; background: #172033; color: white; font-weight: 700; cursor: pointer; }
 .primary-button:disabled { opacity: .4; cursor: not-allowed; }
 .back-button { border: 0; background: transparent; padding: 0; margin-bottom: 24px; color: #5d6678; cursor: pointer; }
+.provider:disabled { opacity: .55; cursor: not-allowed; }
+.provider:disabled:hover { border-color: #dfe3e9; box-shadow: none; }
+.back-button:disabled { opacity: .5; cursor: not-allowed; }
 .form { display: grid; gap: 18px; }
 .form label { display: grid; gap: 8px; font-size: 14px; font-weight: 700; }
 .form input, .form textarea { width: 100%; border: 1px solid #d9dde5; border-radius: 9px; padding: 13px 14px; outline: none; }
