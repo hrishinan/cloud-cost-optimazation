@@ -39,7 +39,7 @@
   --wb-z-header: 30;
   --wb-z-drawer-backdrop: 40;
   --wb-z-overlay: 50;
-  --wb-z-toast: 50;
+  --wb-z-toast: 60;
   /* Font-size scale used by the mockup, in px. */
   --wb-fs-10: 10px;
   --wb-fs-10-5: 10.5px;
@@ -209,6 +209,60 @@
 .wb-table td { padding: 8px 12px; border-bottom: 1px solid var(--wb-border-soft); font-size: 12.5px; vertical-align: middle; }
 .wb-table tbody tr:hover { background: var(--wb-elevated); }
 
+/* ---------- Panels, forms, buttons, tables (Accounts & Scans) ---------- */
+.wb-panel-head { padding: 10px 14px; border-bottom: 1px solid var(--wb-border); font-size: var(--wb-fs-13); font-weight: 600; }
+.wb-panel-head small { margin-left: 8px; font-family: var(--wb-font-mono); font-size: var(--wb-fs-11); font-weight: 400; color: var(--wb-text-sec); }
+.wb-panel-body { padding: 14px; }
+.wb-muted { color: var(--wb-text-sec); }
+.wb-note { margin: 0; font-size: var(--wb-fs-11-5); line-height: 1.5; color: var(--wb-text-mut); }
+.wb-intro { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font-size: var(--wb-fs-12); color: var(--wb-text-sec); line-height: 1.6; }
+.wb-intro-grid { display: grid; grid-template-columns: 1fr; gap: 12px; width: 100%; }
+.wb-intro-grid > div { padding: 10px 12px; background: var(--wb-base); border: 1px solid var(--wb-border-soft); border-radius: var(--wb-radius); }
+.wb-intro h2 { margin-bottom: 4px; font-size: var(--wb-fs-12); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--wb-text); }
+.wb-intro ul { margin: 6px 0 0; padding-left: 16px; }
+
+.wb-form { display: flex; flex-direction: column; gap: 14px; max-width: 36rem; }
+.wb-field { display: flex; flex-direction: column; gap: 6px; }
+.wb-field label { font-size: var(--wb-fs-12); font-weight: 500; color: var(--wb-text-sec); }
+.wb-hint { font-size: var(--wb-fs-11); color: var(--wb-text-mut); line-height: 1.5; }
+.wb-hint-warn { color: var(--wb-amber); }
+.wb-input { width: 100%; padding: 6px 10px; background: var(--wb-base); border: 1px solid var(--wb-border); border-radius: var(--wb-radius); color: var(--wb-text); font-family: var(--wb-font-mono); font-size: var(--wb-fs-12); }
+.wb-input::placeholder { color: var(--wb-text-mut); }
+.wb-input:focus { border-color: var(--wb-cyan); }
+.wb-input:disabled { opacity: .6; cursor: not-allowed; }
+.wb-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.wb-form-error { color: var(--wb-red); font-size: var(--wb-fs-12); line-height: 1.5; overflow-wrap: anywhere; }
+.wb-form-error:empty, .wb-form-ok:empty { display: none; }
+.wb-form-ok { font-size: var(--wb-fs-12); color: var(--wb-green); }
+.wb-form-warnings { margin: 6px 0 0; padding-left: 16px; color: var(--wb-amber); }
+
+.wb-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 10px; background: var(--wb-panel); border: 1px solid var(--wb-border); border-radius: var(--wb-radius); color: var(--wb-text-sec); font-size: var(--wb-fs-12); font-weight: 500; white-space: nowrap; }
+.wb-btn:hover:not(:disabled) { background: var(--wb-elevated); color: var(--wb-text); }
+.wb-btn:disabled { opacity: .55; cursor: not-allowed; }
+.wb-btn-lg { padding: 6px 14px; }
+.wb-btn-primary { background: rgba(34, 211, 238, .12); border-color: rgba(34, 211, 238, .4); color: var(--wb-cyan); }
+.wb-btn-primary:hover:not(:disabled) { background: rgba(34, 211, 238, .22); color: var(--wb-cyan); }
+.wb-btn-danger { background: rgba(239, 68, 68, .1); border-color: rgba(239, 68, 68, .4); color: var(--wb-red); }
+.wb-btn-danger:hover:not(:disabled) { background: rgba(239, 68, 68, .2); color: var(--wb-red); }
+.wb-spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: wb-spin .7s linear infinite; }
+@keyframes wb-spin { to { transform: rotate(360deg); } }
+
+.wb-provider-pick { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.wb-provider-option { position: relative; display: block; }
+.wb-provider-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.wb-provider-option span { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--wb-panel); border: 1px solid var(--wb-border); border-radius: var(--wb-radius); color: var(--wb-text-sec); font-family: var(--wb-font-mono); font-size: var(--wb-fs-12-5); font-weight: 600; }
+.wb-provider-option small { font-family: var(--wb-font-sans); font-size: var(--wb-fs-11-5); font-weight: 400; }
+.wb-provider-option input:checked + span { background: var(--wb-elevated); border-color: rgba(34, 211, 238, .5); color: var(--wb-text); }
+.wb-provider-option input:focus-visible + span { outline: 2px solid var(--wb-cyan); outline-offset: 1px; }
+.wb-provider-option input:disabled + span { opacity: .55; cursor: not-allowed; }
+
+.wb-table-wrap { overflow-x: auto; }
+.wb-table .wb-num { text-align: right; }
+.wb-table tr.is-active { background: rgba(34, 211, 238, .05); }
+.wb-provider-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.wb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wb-check-detail { display: flex; flex-direction: column; gap: 2px; font-size: var(--wb-fs-11-5); color: var(--wb-text-sec); }
+
 /* ---------- Drawer & toast ---------- */
 .wb-drawer-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); z-index: var(--wb-z-drawer-backdrop); }
 .wb-drawer { position: fixed; top: var(--wb-header-h); right: 0; bottom: 0; width: 100%; max-width: 36rem; display: flex; flex-direction: column; background: var(--wb-panel); border-left: 1px solid var(--wb-border); box-shadow: var(--wb-shadow-2xl); z-index: var(--wb-z-overlay); transform: translateX(100%); transition: transform .2s ease; visibility: hidden; }
@@ -225,6 +279,7 @@
   .wb-badges { display: flex; }
 }
 @media (min-width: 768px) {
+  .wb-intro-grid { grid-template-columns: 1fr 1fr; }
   .wb-region { display: block; }
   .wb-main { padding: 20px; }
   .wb-conn-action span { display: inline; }
@@ -244,4 +299,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .wb-sidebar, .wb-drawer { transition: none; }
+  .wb-spinner { animation-duration: 2.4s; }
 }

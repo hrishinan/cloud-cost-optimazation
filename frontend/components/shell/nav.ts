@@ -81,6 +81,10 @@ export const NAV_ITEMS: NavItem[] = [
   },
 ];
 
+// Views that have their own route folder under app/(workbench)/. The shared [view] placeholder
+// route must not serve them. Add an id here when its page is built.
+export const BUILT_VIEWS: ReadonlySet<string> = new Set(["accounts"]);
+
 export function findNavItem(id: string): NavItem | undefined {
   return NAV_ITEMS.find((item) => item.id === id);
 }
