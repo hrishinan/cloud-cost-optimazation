@@ -1,3 +1,4 @@
+import { describeRegionsShort } from "./regions";
 import type { Provider, ScanSession } from "./types";
 
 // Provider dot colours from the mockup (AWS amber, GCP blue).
@@ -31,12 +32,13 @@ export function formatUtc(scannedAt: string): string {
   return `${then.toISOString().slice(0, 19).replace("T", " ")} UTC`;
 }
 
-// Option text for the account switcher: "AWS · 123456789012 · ap-south-1".
-// When the same account and region were scanned more than once, the scan time is added.
+// Option text for the account switcher: "AWS · 123456789012 · all regions".
+// When the same account and regions were scanned more than once, the scan time is added.
 export function sessionOptionLabel(session: ScanSession, all: ScanSession[]): string {
-  const base = [session.provider, session.accountLabel, session.region].filter(Boolean).join(" · ");
+  const base = [session.provider, session.accountLabel, describeRegionsShort(session)].join(" · ");
   const duplicates = all.filter(
-    (other) => other.provider === session.provider && other.accountId === session.accountId && other.region === session.region,
+    (other) => other.provider === session.provider && other.accountId === session.accountId
+      && describeRegionsShort(other) === describeRegionsShort(session),
   );
   return duplicates.length > 1 ? `${base} · ${session.scannedAt.slice(11, 16)} UTC` : base;
 }

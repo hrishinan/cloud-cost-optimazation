@@ -9,6 +9,7 @@ export const FIELD_LABELS: Record<string, string> = {
   secret_access_key: "Secret Access Key",
   session_token: "Session Token",
   region: "Region",
+  regions: "Regions",
   project_id: "Project ID",
   billing_export_table: "Billing export table",
   service_account_key: "Service account key",

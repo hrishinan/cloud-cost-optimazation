@@ -3,20 +3,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { READ_ONLY_WORDING } from "../../lib/copy";
-import { useWorkbench } from "../../state/WorkbenchContext";
+import { useFilteredSession } from "../../state/useFilteredSession";
 import { Icon } from "../icons";
 import { NAV_GROUPS, NAV_ITEMS } from "./nav";
 
 export function Sidebar({ open }: { open: boolean }) {
   const pathname = usePathname();
-  const { activeSession } = useWorkbench();
-
-  // Real values only: the checks the backend reported for the active scan.
-  const statuses = activeSession?.scanStatus ?? [];
+  // Real values only: the checks and findings of the active scan, narrowed by the region filter.
+  const { session, statuses, findings } = useFilteredSession();
   const completed = statuses.filter((item) => item.status === "scanned").length;
   const total = statuses.length;
   const pct = total ? Math.round((completed / total) * 100) : 0;
-  const findingCount = activeSession?.findings.length;
+  const findingCount = session ? findings.length : undefined;
 
   return (
     <aside id="wb-sidebar" className={`wb-sidebar${open ? " is-open" : ""}`} aria-label="Sidebar">
@@ -39,7 +37,7 @@ export function Sidebar({ open }: { open: boolean }) {
                     {item.planned ? (
                       <span className="wb-nav-tag" title="Planned: no backend capability yet">Planned</span>
                     ) : item.id === "opportunities" && findingCount !== undefined ? (
-                      <span className="wb-nav-count" title="Findings from the active scan">{findingCount}</span>
+                      <span className="wb-nav-count" title="Findings from the active scan (for the selected region)">{findingCount}</span>
                     ) : null}
                   </Link>
                 );

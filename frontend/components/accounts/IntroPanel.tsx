@@ -11,15 +11,16 @@ export function IntroPanel() {
       <div className="wb-panel-body wb-intro">
         <p>
           CloudIntel Workbench reviews one AWS account or one GCP project at a time. A scan loads month-to-date
-          spend from the provider&apos;s billing data and runs the resource checks listed below. Savings are not estimated yet.
+          spend from the provider&apos;s billing data and runs the checks listed below. Savings are not estimated yet.
         </p>
         <div className="wb-intro-grid">
           <div>
             <h2>AWS</h2>
-            <p>Needs an access key ID, a secret access key, an optional session token and a region.</p>
+            <p>Needs an access key ID, a secret access key and, for temporary credentials, a session token.</p>
             <ul>
-              <li>Cost Explorer: month-to-date cost by service and by day.</li>
-              <li>In the chosen region: running EC2 instances with low CPU, unattached EBS volumes, unassociated Elastic IPs and RDS instances.</li>
+              <li>All enabled regions, or the ones you choose: EC2 instances, EBS volumes and snapshots, Elastic IPs, NAT gateways, load balancers, RDS, Lambda, EKS and S3 bucket names.</li>
+              <li>Findings: low-CPU instances, unattached volumes and unassociated Elastic IPs.</li>
+              <li>Cost Explorer: month-to-date cost by service, by region and by day.</li>
             </ul>
           </div>
           <div>

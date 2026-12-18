@@ -263,6 +263,17 @@
 .wb-table tr.is-active { background: rgba(34, 211, 238, .05); }
 .wb-provider-cell { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .wb-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wb-scroll { max-height: 30rem; overflow: auto; }
+.wb-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.wb-table tfoot td { padding: 8px 12px; border-top: 1px solid var(--wb-border); font-size: var(--wb-fs-12-5); font-weight: 600; background: var(--wb-bar); }
+.wb-regions-cell { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-notices { display: flex; flex-direction: column; gap: 12px; }
+.wb-fieldset { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--wb-border-soft); border-radius: var(--wb-radius); }
+.wb-fieldset legend { padding: 0 6px; font-size: var(--wb-fs-12); font-weight: 500; color: var(--wb-text-sec); }
+.wb-fieldset:disabled { opacity: .6; }
+.wb-choice { display: inline-flex; align-items: center; gap: 8px; font-size: var(--wb-fs-12-5); color: var(--wb-text); cursor: pointer; }
+.wb-choice input { accent-color: var(--wb-cyan); cursor: pointer; }
+.wb-checkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 6px 12px; padding: 8px 0 2px; }
 .wb-check-detail { display: flex; flex-direction: column; gap: 2px; font-size: var(--wb-fs-11-5); color: var(--wb-text-sec); }
 
 /* ---------- Drawer & toast ---------- */

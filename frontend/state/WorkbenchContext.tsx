@@ -4,7 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import { scanAws, scanGcp } from "../lib/scan";
 import type { ScanRequest } from "../lib/scan";
-import type { ScanSession, ScanStatusEntry } from "../lib/types";
+import { ALL_REGIONS } from "../lib/regions";
+import type { ScanSession } from "../lib/types";
 
 // Shared session for the whole app (decision D-UI-1): the results of every completed scan, kept in
 // memory for this browser tab, plus shell-only state (alerts, drawer, toast).
@@ -29,6 +30,10 @@ export type WorkbenchValue = {
   setActiveSessionId: (id: string) => void;
   // Removes a scan from this tab's memory only. Nothing is deleted anywhere else.
   removeSession: (id: string) => void;
+  // Region filter of the active scan: "all", a region code, "global" or "unknown". Each scan keeps
+  // its own selection. It only filters results that are already loaded: no request, no credentials.
+  regionFilter: string;
+  setRegionFilter: (value: string) => void;
   // Decision D-UI-2: connected means at least one completed scan exists in this session.
   connected: boolean;
   // True while a scan request is running.
@@ -49,6 +54,7 @@ const WorkbenchContext = createContext<WorkbenchValue | null>(null);
 export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<ScanSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [regionFilters, setRegionFilters] = useState<Record<string, string>>({});
   const [scanning, setScanning] = useState(false);
   const scanLock = useRef(false);
   const sequence = useRef(0);
@@ -70,32 +76,17 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     try {
       const outcome = request.provider === "AWS" ? await scanAws(request) : await scanGcp(request);
       if (!outcome.ok) return { ok: false, message: outcome.message };
-      if (!outcome.costs && !outcome.scan) {
-        const message = [outcome.costsError, outcome.scanError].filter(Boolean).join(" ");
-        return { ok: false, message: message || "No data could be loaded." };
-      }
-
-      // Requests that failed outright are incomplete checks. The message is the backend's text.
-      const scanStatus: ScanStatusEntry[] = [...(outcome.scan?.scan_status ?? [])];
-      if (!outcome.scan) scanStatus.push({ service: "Resource scan", status: "request_failed", message: outcome.scanError ?? undefined });
-      if (!outcome.costs) scanStatus.push({ service: "Cost data", status: "request_failed", message: outcome.costsError ?? undefined });
 
       sequence.current += 1;
       const session: ScanSession = {
         id: `${request.provider.toLowerCase()}-${Date.now().toString(36)}-${sequence.current}`,
-        provider: request.provider,
-        accountLabel: outcome.identity || "unknown",
-        accountId: outcome.identity,
-        region: outcome.region,
         scannedAt: new Date().toISOString(),
-        costs: outcome.costs,
-        findings: outcome.scan?.findings ?? [],
-        scanStatus,
+        ...outcome.data,
       };
       setSessions((previous) => [session, ...previous]);
       setActiveSessionId(session.id);
       showToast(`Scan added: ${session.provider} · ${session.accountLabel}`);
-      return { ok: true, sessionId: session.id, warnings: [outcome.costsError, outcome.scanError].filter((item): item is string => Boolean(item)) };
+      return { ok: true, sessionId: session.id, warnings: outcome.warnings };
     } finally {
       scanLock.current = false;
       setScanning(false);
@@ -105,6 +96,10 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
   const removeSession = useCallback((id: string) => {
     const remaining = sessions.filter((item) => item.id !== id);
     setSessions(remaining);
+    setRegionFilters((previous) => {
+      const { [id]: _removed, ...rest } = previous;
+      return rest;
+    });
     if (activeSessionId === id) setActiveSessionId(remaining[0]?.id ?? null);
     showToast("Scan removed from this session");
   }, [sessions, activeSessionId, showToast]);
@@ -113,6 +108,11 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     () => sessions.find((item) => item.id === activeSessionId) ?? null,
     [sessions, activeSessionId],
   );
+
+  const regionFilter = (activeSessionId && regionFilters[activeSessionId]) || ALL_REGIONS;
+  const setRegionFilter = useCallback((value: string) => {
+    if (activeSessionId) setRegionFilters((previous) => ({ ...previous, [activeSessionId]: value }));
+  }, [activeSessionId]);
 
   // Alerts come only from the active scan's failed or incomplete checks.
   const notices = useMemo<Notice[]>(() => {
@@ -133,6 +133,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
 
   const value: WorkbenchValue = {
     sessions, activeSessionId, activeSession, setActiveSessionId, removeSession,
+    regionFilter, setRegionFilter,
     connected: sessions.length > 0,
     scanning, runScan,
     notices,

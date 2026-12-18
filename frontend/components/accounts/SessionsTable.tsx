@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from "react";
+import { describeRegions } from "../../lib/regions";
 import { PROVIDER_DOT, formatRelative, formatUtc } from "../../lib/sessions";
 import { useNow } from "../../lib/useNow";
 import { useWorkbench } from "../../state/WorkbenchContext";
@@ -23,7 +24,8 @@ export function SessionsTable() {
             <tr>
               <th scope="col">Provider</th>
               <th scope="col">Account / project</th>
-              <th scope="col">Region</th>
+              <th scope="col">Regions</th>
+              <th scope="col" className="wb-num">Resources</th>
               <th scope="col">Scanned</th>
               <th scope="col" className="wb-num">Checks</th>
               <th scope="col" className="wb-num">Findings</th>
@@ -45,7 +47,10 @@ export function SessionsTable() {
                     </span>
                   </td>
                   <td className="wb-mono">{session.accountId}</td>
-                  <td className="wb-mono">{session.region ?? "Project-wide"}</td>
+                  <td className="wb-mono wb-regions-cell" title={describeRegions(session)}>{describeRegions(session)}</td>
+                  <td className="wb-num wb-mono" title={session.provider === "GCP" ? "GCP scans return findings only, not a resource list." : undefined}>
+                    {session.provider === "GCP" ? "-" : `${session.resources.length}${session.truncated ? "+" : ""}`}
+                  </td>
                   <td className="wb-mono wb-muted" title={formatUtc(session.scannedAt)}>
                     {now === null ? formatUtc(session.scannedAt) : formatRelative(session.scannedAt, now)}
                   </td>

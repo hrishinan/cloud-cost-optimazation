@@ -2,18 +2,18 @@
 
 import { useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
+import { COMMON_REGIONS } from "../../lib/regions";
 import { useWorkbench } from "../../state/WorkbenchContext";
 import { AWS_COST_NOTE, CredentialNotice, FormStatus, GUIDANCE, ScanButton } from "./ScanFormParts";
 
 // Credentials live only in this component's state. The secret access key and the session token are
-// cleared in `finally` after every attempt, success or failure. They are passed to `runScan` and are
-// never put in context, a ScanSession, a URL, a log or browser storage.
+// cleared in `finally` after every attempt: success, failure or timeout. They are passed to
+// `runScan` and are never put in context, a ScanSession, a URL, a log or browser storage.
 export function AwsForm() {
   const { scanning, runScan } = useWorkbench();
   const keyId = useId();
   const secretId = useId();
   const tokenId = useId();
-  const regionId = useId();
   const tokenHintId = useId();
   const tokenErrorId = useId();
   const tokenRef = useRef<HTMLInputElement>(null);
@@ -21,7 +21,8 @@ export function AwsForm() {
   const [accessKeyId, setAccessKeyId] = useState("");
   const [secretAccessKey, setSecretAccessKey] = useState("");
   const [sessionToken, setSessionToken] = useState("");
-  const [region, setRegion] = useState("ap-south-1");
+  const [regionMode, setRegionMode] = useState<"all" | "specific">("all");
+  const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [warnings, setWarnings] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -31,6 +32,10 @@ export function AwsForm() {
   // matching session token. Long-term keys (AKIA...) do not need one. The key ID itself is only
   // ever shown in its own input; the messages below never repeat it.
   const needsToken = accessKeyId.trim().startsWith("ASIA") && !sessionToken.trim();
+
+  function toggleRegion(code: string) {
+    setSelectedRegions((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]));
+  }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,7 +49,8 @@ export function AwsForm() {
     setWarnings([]);
     setDone(false);
     try {
-      const result = await runScan({ provider: "AWS", accessKeyId, secretAccessKey, sessionToken, region });
+      const regions = regionMode === "all" ? "all" : selectedRegions;
+      const result = await runScan({ provider: "AWS", accessKeyId, secretAccessKey, sessionToken, regions });
       if (result.ok) {
         setDone(true);
         setWarnings(result.warnings);
@@ -81,12 +87,33 @@ export function AwsForm() {
           {needsToken ? "This access key ID starts with ASIA, which means temporary credentials. AWS also needs the matching session token." : ""}
         </span>
       </div>
-      <div className="wb-field">
-        <label htmlFor={regionId}>Region</label>
-        <input id={regionId} className="wb-input" type="text" autoComplete="off" spellCheck={false}
-          value={region} onChange={(event) => setRegion(event.target.value)} disabled={scanning} required />
-        <span className="wb-hint">Resource checks run in this region. Cost data covers the whole account.</span>
-      </div>
+
+      <fieldset className="wb-fieldset" disabled={scanning}>
+        <legend>Regions</legend>
+        <label className="wb-choice">
+          <input type="radio" name="aws-region-mode" checked={regionMode === "all"} onChange={() => setRegionMode("all")} />
+          <span>All enabled regions</span>
+        </label>
+        <label className="wb-choice">
+          <input type="radio" name="aws-region-mode" checked={regionMode === "specific"} onChange={() => setRegionMode("specific")} />
+          <span>Specific regions</span>
+        </label>
+        {regionMode === "specific" ? (
+          <div className="wb-checkgrid" role="group" aria-label="Regions to scan">
+            {COMMON_REGIONS.map((code) => (
+              <label key={code} className="wb-choice">
+                <input type="checkbox" checked={selectedRegions.includes(code)} onChange={() => toggleRegion(code)} />
+                <span className="wb-mono">{code}</span>
+              </label>
+            ))}
+          </div>
+        ) : null}
+        <span className="wb-hint">
+          {regionMode === "all"
+            ? "Every region enabled for the account is scanned, plus S3 and cost data."
+            : "A selected region that is not enabled for the account is reported as skipped. S3 and cost data are always included."}
+        </span>
+      </fieldset>
 
       <CredentialNotice />
       <p className="wb-note">{GUIDANCE}</p>
@@ -94,6 +121,9 @@ export function AwsForm() {
         <ScanButton busy={scanning} blocked={needsToken}>Scan AWS account</ScanButton>
         <span className="wb-note">{AWS_COST_NOTE}</span>
       </div>
+      <p className="wb-note" role="status">
+        {scanning ? `Scanning ${regionMode === "all" ? "all enabled regions" : "the selected regions"}. This can take up to 2 minutes.` : ""}
+      </p>
       <FormStatus error={error} done={done} warnings={warnings} />
     </form>
   );

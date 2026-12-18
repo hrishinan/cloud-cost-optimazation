@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { useElapsedSeconds } from "../../lib/useElapsed";
 import { Icon } from "../icons";
 import { Notice } from "../ui/primitives";
 
@@ -22,10 +23,11 @@ export function CredentialNotice() {
 // Submit button with spinner. Disabled while a scan runs, so it cannot be submitted twice.
 // `blocked` disables it for a validation reason (explained next to the field) without a spinner.
 export function ScanButton({ busy, blocked = false, children }: { busy: boolean; blocked?: boolean; children: ReactNode }) {
+  const elapsed = useElapsedSeconds(busy);
   return (
     <button type="submit" className="wb-btn wb-btn-primary wb-btn-lg" disabled={busy || blocked} aria-busy={busy}>
       {busy ? <span className="wb-spinner" aria-hidden="true" /> : <Icon name="search" size={14} />}
-      {busy ? "Scanning…" : children}
+      {busy ? `Scanning… ${elapsed}s` : children}
     </button>
   );
 }
