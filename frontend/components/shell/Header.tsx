@@ -1,6 +1,7 @@
 'use client';
 
-import { READ_ONLY_WORDING } from "../../lib/copy";
+import Link from "next/link";
+import { READ_ONLY_SHORT, READ_ONLY_WORDING } from "../../lib/copy";
 import { Icon } from "../icons";
 import { Badge } from "../ui/primitives";
 import { AccountSwitcher } from "./AccountSwitcher";
@@ -24,15 +25,16 @@ export function Header({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav
         >
           <Icon name="menu" />
         </button>
-        <div className="wb-brand">
+        <Link href="/" className="wb-brand" aria-label="CloudIntel Workbench home">
           <div className="wb-brand-mark"><Icon name="cpu" size={14} /></div>
           <span className="wb-brand-name">CloudIntel <span>Workbench</span></span>
-        </div>
+        </Link>
         <div className="wb-badges">
-          {/* Icon only below the xl breakpoint; the full wording is always in the DOM for screen readers. */}
-          <Badge tone="amber" title={READ_ONLY_WORDING}>
+          {/* The short text shows from the xl breakpoint up and never truncates; below that only the
+              icon shows. The full sentence is the accessible name and the tooltip at every width. */}
+          <Badge tone="amber" title={READ_ONLY_WORDING} ariaLabel={READ_ONLY_WORDING} role="note">
             <Icon name="shield-check" size={12} />
-            <span className="wb-badge-long">{READ_ONLY_WORDING}</span>
+            <span className="wb-badge-short" aria-hidden="true">{READ_ONLY_SHORT}</span>
           </Badge>
         </div>
       </div>
@@ -40,10 +42,8 @@ export function Header({ navOpen, onToggleNav }: { navOpen: boolean; onToggleNav
       <div className="wb-header-center">
         <AccountSwitcher />
         <RegionControl />
-        <div className="wb-search">
-          <Icon name="search" size={14} />
-          <input type="text" disabled placeholder="Search arrives with the data pages" aria-label="Search (not available yet)" />
-        </div>
+        {/* Planned: global search (jump to a resource ID, service or tag, as in the mockup). It is
+            left out until search exists, rather than showing a disabled box. */}
       </div>
 
       <div className="wb-header-right">

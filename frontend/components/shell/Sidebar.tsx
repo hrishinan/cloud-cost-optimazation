@@ -35,7 +35,9 @@ export function Sidebar({ open }: { open: boolean }) {
                     <Icon name={item.icon} />
                     <span className="wb-nav-label">{item.label}</span>
                     {item.planned ? (
-                      <span className="wb-nav-tag" title="Planned: no backend capability yet">Planned</span>
+                      <span className="wb-nav-planned" title="Planned: no backend capability yet">
+                        <span className="wb-sr-only">Planned</span>
+                      </span>
                     ) : item.id === "opportunities" && findingCount !== undefined ? (
                       <span className="wb-nav-count" title="Findings from the active scan (for the selected region)">{findingCount}</span>
                     ) : null}

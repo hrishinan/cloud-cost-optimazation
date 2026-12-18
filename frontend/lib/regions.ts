@@ -59,6 +59,12 @@ export function regionOptions(session: ScanSession | null): RegionOption[] {
   ];
 }
 
+// The region filter of one scan. Filters are stored per session id, so a scan that has no entry
+// (every new scan) starts on "All regions", and switching back to a scan restores its own choice.
+export function filterForSession(filters: Record<string, string>, sessionId: string | null): string {
+  return (sessionId && filters[sessionId]) || ALL_REGIONS;
+}
+
 export function matchesRegion(filter: string, region: string | null): boolean {
   return filter === ALL_REGIONS || region === filter;
 }

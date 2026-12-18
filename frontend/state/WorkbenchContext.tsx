@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { SCAN_CHECKS_ID } from "../lib/ids";
 import { scanAws, scanGcp } from "../lib/scan";
 import type { AuthCode, IncompleteChecks, ScanRequest } from "../lib/scan";
-import { ALL_REGIONS } from "../lib/regions";
+import { ALL_REGIONS, filterForSession } from "../lib/regions";
 import type { ScanSession } from "../lib/types";
 
 // Shared session for the whole app (decision D-UI-1): the results of every completed scan, kept in
@@ -121,7 +121,7 @@ export function WorkbenchProvider({ children }: { children: ReactNode }) {
     [sessions, activeSessionId],
   );
 
-  const regionFilter = (activeSessionId && regionFilters[activeSessionId]) || ALL_REGIONS;
+  const regionFilter = filterForSession(regionFilters, activeSessionId);
   const setRegionFilter = useCallback((value: string) => {
     if (activeSessionId) setRegionFilters((previous) => ({ ...previous, [activeSessionId]: value }));
   }, [activeSessionId]);

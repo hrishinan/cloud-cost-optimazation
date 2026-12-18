@@ -12,9 +12,11 @@ export function Panel({ children, className = "", padded = false, id, label }: {
 
 export type BadgeTone = "default" | "green" | "amber" | "cyan" | "blue" | "red";
 
-export function Badge({ children, tone = "default", title }: { children: ReactNode; tone?: BadgeTone; title?: string }) {
+export function Badge({ children, tone = "default", title, ariaLabel, role }: {
+  children: ReactNode; tone?: BadgeTone; title?: string; ariaLabel?: string; role?: string;
+}) {
   const toneClass = tone === "default" ? "" : ` wb-badge-${tone}`;
-  return <span className={`wb-badge${toneClass}`} title={title}>{children}</span>;
+  return <span className={`wb-badge${toneClass}`} title={title} aria-label={ariaLabel} role={role}>{children}</span>;
 }
 
 export function PlannedBadge() {
