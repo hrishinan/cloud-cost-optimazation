@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+import logging
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
@@ -8,11 +9,26 @@ from botocore.exceptions import BotoCoreError, ClientError
 from app.services.recommendations import generate_demo_recommendations
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def aws_sdk_unavailable(route: str, exc: BotoCoreError) -> HTTPException:
+    """Build a generic 502 for botocore (non-API) errors.
+
+    Logs only the route identifier and the exception class name. Never log the exception
+    message, request body, headers, credentials or the session: SDK messages can contain
+    endpoint URLs and other request details.
+    """
+    logger.error("AWS SDK error: route=%s exception_class=%s", route, type(exc).__name__)
+    return HTTPException(status_code=502, detail="Could not reach AWS to complete the scan. Please try again.")
 
 
 class AWSConnectionRequest(BaseModel):
     access_key_id: str = Field(min_length=16)
     secret_access_key: str = Field(min_length=16)
+    # Optional STS session token. AWS requires it for temporary credentials (access key IDs
+    # starting with "ASIA"). Long-term IAM user keys do not use it. Never log or return it.
+    session_token: str | None = None
     region: str = Field(default="ap-south-1", min_length=1)
 
 
@@ -20,6 +36,7 @@ def aws_session(request: AWSConnectionRequest):
     return boto3.Session(
         aws_access_key_id=request.access_key_id,
         aws_secret_access_key=request.secret_access_key,
+        aws_session_token=request.session_token or None,
         region_name=request.region,
     )
 
@@ -177,6 +194,8 @@ def aws_recommendations(request: AWSConnectionRequest):
     except ClientError as exc:
         code = exc.response.get("Error", {}).get("Code", "")
         scan_status.append({"service": "EC2 and EBS inventory", "status": "permission_missing_or_unavailable", "message": code})
+    except BotoCoreError as exc:
+        raise aws_sdk_unavailable("aws/recommendations", exc) from None
 
     # RDS inventory: list resources for human review; do not label an instance idle without metrics.
     try:
@@ -196,6 +215,8 @@ def aws_recommendations(request: AWSConnectionRequest):
         scan_status.append({"service": "RDS inventory", "status": "scanned"})
     except ClientError as exc:
         scan_status.append({"service": "RDS inventory", "status": "permission_missing_or_unavailable", "message": exc.response.get("Error", {}).get("Code", "")})
+    except BotoCoreError as exc:
+        raise aws_sdk_unavailable("aws/recommendations", exc) from None
 
     return {
         "findings": findings,
