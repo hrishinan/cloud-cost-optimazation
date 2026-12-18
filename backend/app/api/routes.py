@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
+from app.services.aws_inventory import AwsCredentials, InventoryAuthError, run_inventory
+from app.services.aws_inventory_models import AWSInventoryRequest, InventoryResponse
 from app.services.recommendations import generate_demo_recommendations
 
 router = APIRouter()
@@ -224,6 +226,20 @@ def aws_recommendations(request: AWSConnectionRequest):
         "supported_checks": ["EC2 CPU metrics", "unattached EBS volumes", "unassociated Elastic IPs", "RDS inventory review"],
         "note": "Savings are not fabricated. Add pricing/cost allocation and service-specific metrics before assigning dollar savings. This is not yet an exhaustive scan of every AWS service.",
     }
+
+
+@router.post("/cloud/aws/inventory", response_model=InventoryResponse)
+def aws_inventory(request: AWSInventoryRequest):
+    """Scan all enabled regions (or a requested subset), S3 and Cost Explorer. Read-only.
+
+    Only a failed credential check fails the request. Region and service failures are reported in
+    `scan_status`. The logic lives in app.services.aws_inventory.
+    """
+    credentials = AwsCredentials(request.access_key_id, request.secret_access_key, request.session_token or None)
+    try:
+        return run_inventory(credentials, request.regions)
+    except InventoryAuthError:
+        raise HTTPException(status_code=401, detail="Unable to authenticate with AWS. Verify the credentials.") from None
 
 
 @router.get("/recommendations")

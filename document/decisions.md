@@ -25,3 +25,5 @@ D-UI-9: No frontend test runner, ESLint or visual-regression tool is added witho
 D-UI-10: Amounts are shown in the currency the API returns. The UI never converts currencies.
 
 D-UI-11: Line endings are LF, enforced by `.gitattributes`. New and edited files use LF.
+
+D-INV-1: AWS inventory uses per-service read-only describe/list calls across all enabled regions; no Resource Explorer or AWS Config. Region filtering happens in the browser on scan results.

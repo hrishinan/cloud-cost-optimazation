@@ -59,4 +59,31 @@ npm run dev      # http://localhost:3417
 
 Set `CORS_ORIGINS` (comma-separated) if the frontend runs on another origin. The default is `http://localhost:3417,http://127.0.0.1:3417`.
 
+## Required AWS permissions
+
+The all-regions scan (`POST /api/cloud/aws/inventory`) and the older AWS endpoints call only these
+read-only actions:
+
+| Purpose | IAM actions |
+|---|---|
+| Credential check | `sts:GetCallerIdentity` |
+| Region list | `ec2:DescribeRegions` |
+| EC2, EBS, Elastic IPs, NAT gateways | `ec2:DescribeInstances`, `ec2:DescribeVolumes`, `ec2:DescribeSnapshots`, `ec2:DescribeAddresses`, `ec2:DescribeNatGateways` |
+| Load balancers (v2 and classic) | `elasticloadbalancing:DescribeLoadBalancers` |
+| RDS | `rds:DescribeDBInstances` |
+| Lambda | `lambda:ListFunctions` |
+| EKS | `eks:ListClusters`, `eks:DescribeCluster` |
+| S3 (bucket names and regions only) | `s3:ListAllMyBuckets`, `s3:GetBucketLocation` |
+| CPU metrics | `cloudwatch:GetMetricData` (the older endpoint also uses `cloudwatch:GetMetricStatistics`) |
+| Cost | `ce:GetCostAndUsage` |
+
+These actions are covered by the AWS managed `ReadOnlyAccess` policy (confirm this in your own
+account's IAM console). A narrower custom policy with just the actions above also works. A missing
+permission shows up as `access_denied` for that region and service; the rest of the scan continues.
+The app only issues read-only calls. It does not check what permissions the credentials you supply
+actually have, so use a dedicated identity with read-only permissions.
+
+Each scan makes Cost Explorer requests (about $0.01 each) plus a few hundred other read-only API calls
+for an account with many regions.
+
 > AWS mutations are intentionally not implemented in the MVP. Initial AWS access is read-only.
