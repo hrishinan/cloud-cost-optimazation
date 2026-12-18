@@ -1,16 +1,20 @@
+name: cloudintel
+
+# Local-only: every published port is bound to 127.0.0.1. Host ports come from .env (see .env.example).
+# Container-internal ports stay 3000 (frontend), 8000 (backend) and 5432 (postgres).
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: cloudcost
-      POSTGRES_USER: cloudcost
-      POSTGRES_PASSWORD: cloudcost
+      POSTGRES_DB: "${POSTGRES_DB:-cloudcost}"
+      POSTGRES_USER: "${POSTGRES_USER:-cloudcost}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-cloudcost}"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5417}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U cloudcost -d cloudcost"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -19,11 +23,11 @@ services:
     build:
       context: ./backend
     environment:
-      DATABASE_URL: "postgresql+psycopg://cloudcost:cloudcost@postgres:5432/cloudcost"
+      DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-cloudcost}:${POSTGRES_PASSWORD:-cloudcost}@postgres:5432/${POSTGRES_DB:-cloudcost}"
       AWS_REGION: us-east-1
-      CORS_ORIGINS: "http://34.93.14.133,http://34.93.14.133:3000,https://34.93.14.133"
+      CORS_ORIGINS: "${CORS_ORIGINS:-http://localhost:${FRONTEND_HOST_PORT:-3417},http://127.0.0.1:${FRONTEND_HOST_PORT:-3417}}"
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8417}:8000"
     depends_on:
       postgres:
         condition: service_healthy
@@ -31,12 +35,12 @@ services:
   frontend:
     build:
       context: ./frontend
+      # NEXT_PUBLIC_* values are inlined into the browser bundle at build time, so this must be a build arg.
+      # The browser calls this URL, so it must use the host port of the backend.
       args:
-        - NEXT_PUBLIC_API_URL=http://34.93.14.133:8000
-    environment:
-      NEXT_PUBLIC_API_URL: "http://34.93.14.133:8000"
+        NEXT_PUBLIC_API_URL: "${NEXT_PUBLIC_API_URL:-http://localhost:${BACKEND_HOST_PORT:-8417}}"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3417}:3000"
     depends_on:
       - backend
 
